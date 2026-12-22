@@ -1,0 +1,73 @@
+# Build outputs
+/build/
+/out/
+/cmake-build-*/
+/CMakeFiles/
+CMakeCache.txt
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+*.so
+*.a
+*.dylib
+*.ncb
+*.sdf
+*.opensdf
+*.suo
+*.user
+*.vcxproj.user
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+*~
+
+# vcpkg
+/vcpkg_installed/
+/vcpkg/
+
+# Android / Gradle
+.gradle/
+/local.properties
+/display-android/build/
+/display-android/app/build/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Packaging / dependencies
+/dist/
+*.msi
+*.msix
+*.nupkg
+/packages/
+
+# Test and runtime artifacts
+/logs/
+*.log
+*.jsonl
+/test-results/
+/TestResults/
+*.pcap
+*.pcapng
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local secrets and certificates
+.env
+*.pem
+*.pfx
+*.cer
+*.key
+secrets/
