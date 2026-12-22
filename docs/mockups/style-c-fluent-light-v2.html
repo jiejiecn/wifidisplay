@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Extended Display — 效果图 Style C v2 · Fluent Light（简洁版）</title>
+<style>
+  :root{
+    --page:#e9edf2;
+    --win:#f7f8fa; --win-2:#eef1f5;
+    --surface:#ffffff; --surface-2:#f3f5f8; --surface-3:#f7f9fb;
+    --border:rgba(0,0,0,.075); --border-2:rgba(0,0,0,.14);
+    --text:#16191d; --muted:#5c6470; --dim:#8a929e;
+    --accent:#0f6cbd; --accent-2:#115ea3; --accent-soft:#e8f2fb;
+    --ok:#0f7b0f; --ok-soft:#e7f4e7; --warn:#9d5d00; --danger:#c42b1c;
+    --font:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    --mono:"Cascadia Mono","Consolas",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:
+      radial-gradient(1100px 520px at 12% -10%,rgba(15,108,189,.08),transparent 60%),
+      radial-gradient(900px 500px at 95% 110%,rgba(0,153,188,.07),transparent 60%),
+      var(--page);
+    font-family:var(--font);color:var(--text);padding:36px 40px 48px}
+  .page-head{display:flex;align-items:baseline;gap:16px;margin:0 0 26px 2px}
+  .page-head h1{font-size:20px;font-weight:600;color:#111418}
+  .page-head span{font-size:13px;color:var(--muted)}
+  .gallery{display:grid;grid-template-columns:1280px 1280px;gap:44px 36px}
+  .shot .cap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:0 0 10px 4px;letter-spacing:.3px}
+  .shot .cap b{color:var(--accent);font-weight:700;font-family:var(--mono);font-size:12px}
+  .shot .cap::before{content:"";width:16px;height:3px;border-radius:2px;background:var(--accent)}
+
+  /* ---------- window chrome ---------- */
+  .win{width:1280px;height:800px;border-radius:10px;overflow:hidden;position:relative;
+    background:linear-gradient(180deg,var(--win) 0%,var(--win-2) 100%);
+    border:1px solid rgba(0,0,0,.12);
+    box-shadow:0 28px 60px rgba(31,50,74,.16),0 2px 6px rgba(31,50,74,.08);
+    display:flex;flex-direction:column}
+  .titlebar{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding-left:14px;background:rgba(255,255,255,.72);border-bottom:1px solid var(--border)}
+  .tb-left{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#2b3138}
+  .app-logo{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,#2b88d8,#0f6cbd)}
+  .tb-controls{display:flex;height:100%}
+  .tb-controls span{width:46px;display:grid;place-items:center;font-size:12px;color:#4a525d}
+  .win-body{flex:1;display:flex;min-height:0}
+
+  /* ---------- sidebar ---------- */
+  .sidebar{width:196px;flex:none;padding:16px 12px;display:flex;flex-direction:column;gap:4px;
+    background:rgba(255,255,255,.55);border-right:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 20px}
+  .brand .mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;
+    background:linear-gradient(135deg,#2b88d8,#0f6cbd);box-shadow:0 4px 12px rgba(15,108,189,.28)}
+  .brand .name{font-size:13.5px;font-weight:600;line-height:1.2;color:#16191d}
+  .brand .name small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:3px}
+  .nav-item{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:6px;font-size:13.5px;color:#3a424d;position:relative}
+  .nav-item svg{width:17px;height:17px;flex:none;opacity:.75}
+  .nav-item.active{background:var(--accent-soft);color:var(--accent-2);font-weight:600}
+  .nav-item.active::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--accent)}
+  .nav-item .badge{margin-left:auto;font-size:11px;font-family:var(--mono);background:#fff;color:var(--accent);padding:1px 7px;border-radius:9px;border:1px solid rgba(15,108,189,.25)}
+  .side-foot{margin-top:auto;padding:10px;border-radius:8px;background:#fff;border:1px solid var(--border);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;background:#2fa84f;flex:none}
+  .dot.blue{background:var(--accent)}
+
+  /* ---------- main ---------- */
+  main{flex:1;min-width:0;padding:24px 28px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+  .m-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex:none}
+  .m-head h2{font-size:22px;font-weight:600;letter-spacing:.1px;color:#14181d}
+  .m-head p{font-size:13px;color:var(--muted);margin-top:5px}
+  .m-actions{display:flex;align-items:center;gap:12px}
+  .btn{height:32px;padding:0 14px;border-radius:6px;font-size:12.5px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-family:var(--font);
+    border:1px solid var(--border-2);background:#fff;color:#22272e;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(15,108,189,.25)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--accent);box-shadow:none}
+  .btn.small{height:30px;padding:0 12px;font-size:12.5px}
+  .btn.danger{color:var(--danger);border-color:rgba(196,43,28,.25);background:#fff}
+  .searching{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 18px rgba(16,24,40,.04)}
+  .device{padding:18px 20px 16px}
+  .dev-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .dev-ico{width:38px;height:38px;border-radius:9px;background:var(--accent-soft);border:1px solid rgba(15,108,189,.18);display:grid;place-items:center;color:var(--accent)}
+  .dev-ico svg{width:20px;height:20px}
+  .dev-name{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;color:#14181d}
+  .tag{font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--border-2);padding:1px 8px;border-radius:9px;background:var(--surface-3)}
+  .dev-sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .pill{margin-left:auto;font-size:12px;padding:4px 12px 4px 10px;border-radius:12px;display:inline-flex;align-items:center;gap:6px}
+  .pill.ok{color:var(--ok);background:var(--ok-soft);border:1px solid rgba(15,123,15,.2)}
+  .pill.idle{color:#5c6470;background:#f1f3f6;border:1px solid var(--border)}
+  .pill.idle .dot{background:#9aa2ad}
+  .fields{display:grid;grid-template-columns:1.1fr .8fr 1.6fr;gap:12px 22px;align-items:end}
+  .field .lab{font-size:11.5px;color:var(--muted);margin-bottom:6px}
+  .select{height:34px;border-radius:6px;background:var(--surface-3);border:1px solid var(--border-2);display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:13px;color:#1e232a;white-space:nowrap}
+  .select::after{content:"";width:6px;height:6px;border-right:1.4px solid #6b7480;border-bottom:1.4px solid #6b7480;transform:rotate(45deg) translateY(-2px);margin-left:8px;flex:none}
+  .select.dim{color:var(--muted);background:var(--surface-2)}
+  .slider-row{display:flex;align-items:center;gap:10px;height:34px}
+  .slider-row input{flex:1;accent-color:var(--accent);height:3px}
+  .slider-row b{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:600;min-width:70px;text-align:right}
+  .slider-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-top:-4px;padding-right:74px}
+  .toggle{width:38px;height:20px;border-radius:11px;background:#c9ced6;border:1px solid rgba(0,0,0,.08);position:relative;flex:none}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .toggle.on{background:var(--accent);border-color:transparent}
+  .toggle.on::after{left:auto;right:2px}
+  .dev-foot{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+  .more{font-size:12.5px;color:var(--accent);margin-left:14px;display:inline-flex;align-items:center;gap:4px}
+  .more::after{content:"";width:5px;height:5px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:rotate(45deg) translateY(-1px);display:inline-block}
+  .dev-foot .hint{font-size:12px;color:var(--dim);margin-left:auto;white-space:nowrap}
+
+  /* ---------- layout card ---------- */
+  .layout{padding:16px 20px;display:flex;gap:22px;align-items:center;flex:1;min-height:0}
+  .layout-info{width:236px;flex:none}
+  .layout-info h3{font-size:14px;font-weight:600;margin-bottom:6px}
+  .layout-info p{font-size:12.5px;color:var(--muted);line-height:1.6}
+  .layout-info .link{font-size:12.5px;color:var(--accent);margin-top:10px;display:inline-flex;align-items:center;gap:5px;font-weight:500}
+  .layout-map{flex:1;height:100%;min-height:130px;border-radius:8px;background:
+      linear-gradient(rgba(15,108,189,.06) 1px,transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg,rgba(15,108,189,.06) 1px,transparent 1px) 0 0/22px 22px,
+      var(--surface-3);
+    border:1px solid var(--border-2);position:relative;overflow:hidden}
+  .mon{position:absolute;border-radius:6px;border:1.5px solid #c3cad4;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:#2a3038;box-shadow:0 2px 6px rgba(16,24,40,.06)}
+  .mon small{font-size:10.5px;color:var(--dim)}
+  .mon.main{left:50%;top:50%;width:220px;height:112px;transform:translate(-50%,-50%);border-color:#9aa5b3;background:#f6f8fb}
+  .mon.v1{left:calc(50% + 124px);top:50%;width:168px;height:94px;transform:translate(0,-50%);border-color:var(--accent);background:var(--accent-soft)}
+  .mon.v2{right:calc(50% + 124px);top:50%;width:150px;height:84px;transform:translate(0,-50%);border-color:#7b61d6;background:#f0ecfb}
+
+  /* ---------- runtime ---------- */
+  .status-strip{display:flex;align-items:center;gap:14px;padding:11px 16px;border-radius:8px;background:var(--ok-soft);border:1px solid rgba(15,123,15,.18);font-size:13px;color:#1f4d22;flex:none;white-space:nowrap}
+  .status-strip .dot{background:#2fa84f}
+  .status-strip .sep{width:1px;height:14px;background:rgba(15,80,20,.15)}
+  .status-strip .mono{font-family:var(--mono);color:#123d15;font-weight:600}
+  .status-strip .right{margin-left:auto;color:#3f6b42}
+  .live-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;min-height:0}
+  .live{display:flex;flex-direction:column;overflow:hidden}
+  .thumb{height:214px;flex:none;position:relative;overflow:hidden;background:
+      radial-gradient(420px 220px at 18% 15%,rgba(94,160,255,.55),transparent 65%),
+      radial-gradient(380px 240px at 85% 85%,rgba(80,200,230,.45),transparent 60%),
+      linear-gradient(140deg,#dbe8fb,#eef4fc 60%,#e2edfa);border-bottom:1px solid var(--border)}
+  .thumb .grid-bg{position:absolute;inset:0;background:linear-gradient(rgba(15,108,189,.07) 1px,transparent 1px) 0 0/26px 26px,linear-gradient(90deg,rgba(15,108,189,.07) 1px,transparent 1px) 0 0/26px 26px}
+  .thumb .mock-win{position:absolute;border-radius:7px;background:rgba(255,255,255,.94);border:1px solid rgba(15,108,189,.16);box-shadow:0 14px 30px rgba(31,50,74,.18);overflow:hidden}
+  .thumb .mock-win .bar{height:22px;background:#f1f4f8;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:5px;padding:0 9px}
+  .thumb .mock-win .bar i{width:6px;height:6px;border-radius:50%;background:#c9d0d9;display:block}
+  .thumb .mock-win .bar i:nth-child(1){background:#ff6b6b}.thumb .mock-win .bar i:nth-child(2){background:#f7b955}.thumb .mock-win .bar i:nth-child(3){background:#6ccb5f}
+  .thumb .line{height:6px;border-radius:3px;background:#dbe2ec;margin:9px 10px 0}
+  .thumb .mw1{left:34px;top:44px;width:300px;height:150px}
+  .thumb .mw2{left:360px;top:76px;width:230px;height:120px}
+  .thumb .badge-tl{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:7px;font-size:12px;padding:5px 11px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid rgba(15,108,189,.18);color:#1a2634;box-shadow:0 2px 8px rgba(31,50,74,.1)}
+  .thumb .badge-tr{position:absolute;right:12px;top:12px;font-size:11.5px;color:#1d4f7c;padding:5px 10px;border-radius:6px;background:rgba(255,255,255,.9);border:1px solid rgba(15,108,189,.18)}
+  .live-body{padding:14px 18px 14px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .metric{background:var(--surface-3);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+  .metric .k{font-size:11.5px;color:var(--muted)}
+  .metric .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:3px;color:#14181d;letter-spacing:-.2px}
+  .metric .v small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px;letter-spacing:0}
+  .metric.hl{background:var(--accent-soft);border-color:rgba(15,108,189,.22)}
+  .metric.hl .v{color:var(--accent)}
+  .metric .v.good{color:var(--ok)}
+  .spark{height:44px;border-radius:8px;background:var(--surface-3);border:1px solid var(--border);padding:4px 8px;position:relative}
+  .spark svg{width:100%;height:100%;display:block}
+  .spark .cap{position:absolute;right:9px;top:5px;font-size:10px;color:var(--dim)}
+  .live-foot{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--muted);margin-top:auto;white-space:nowrap;overflow:hidden}
+  .live-foot b{color:#22272e;font-weight:600}
+  .live-foot .right{margin-left:auto;color:var(--dim)}
+  .eventbar{flex:none;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--muted);overflow:hidden;white-space:nowrap}
+  .eventbar b{color:var(--accent);font-weight:600;font-family:var(--mono)}
+
+  /* ---------- display config ---------- */
+  .disp-body{flex:1;display:flex;gap:16px;padding:20px 22px;min-height:0;overflow:hidden}
+  .col-l{width:436px;flex:none;display:flex;flex-direction:column;gap:12px;min-height:0}
+  .col-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .card-pad{padding:14px 16px}
+  .sec-title{font-size:11.5px;color:var(--muted);margin-bottom:9px;font-weight:600}
+  .local{display:flex;align-items:center;gap:12px}
+  .local .avatar{width:42px;height:42px;border-radius:10px;background:var(--accent-soft);border:1px solid rgba(15,108,189,.2);display:grid;place-items:center;color:var(--accent)}
+  .local .avatar svg{width:22px;height:22px}
+  .local .nm{font-size:15px;font-weight:600}
+  .local .ds{font-size:12px;color:var(--muted);margin-top:3px}
+  .hostline{display:flex;align-items:center;gap:11px}
+  .hostline .hi{width:34px;height:34px;border-radius:8px;background:var(--ok-soft);border:1px solid rgba(15,123,15,.2);display:grid;place-items:center;color:var(--ok);flex:none}
+  .hostline .hi svg{width:18px;height:18px}
+  .hostline .hn{font-size:13.5px;font-weight:600}
+  .hostline .hs{font-size:12px;color:var(--muted);margin-top:3px}
+  .trust{font-size:10.5px;color:var(--ok);border:1px solid rgba(15,123,15,.25);background:var(--ok-soft);padding:1px 8px;border-radius:8px;margin-left:7px;font-weight:500;vertical-align:1px}
+  .set-list{display:flex;flex-direction:column}
+  .set-row{display:flex;align-items:center;gap:10px;height:40px;border-bottom:1px solid var(--border);font-size:13px}
+  .set-row:last-child{border-bottom:none}
+  .set-row .ico{width:17px;height:17px;color:var(--muted);flex:none;display:grid;place-items:center}
+  .set-row .ico svg{width:16px;height:16px}
+  .set-row .t{flex:1;min-width:0}
+  .set-row .t small{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .set-row .right{display:flex;align-items:center;gap:8px;flex:none;color:var(--muted);font-size:12px;max-width:170px}
+  .set-row .select{height:30px;font-size:12px;max-width:150px;background:#fff}
+  .pair-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;
+    background:radial-gradient(600px 320px at 50% 0%,rgba(15,108,189,.08),transparent 70%),#fff}
+  .pair-hero .chip{font-size:12px;letter-spacing:1px;color:var(--accent);border:1px solid rgba(15,108,189,.25);background:var(--accent-soft);padding:5px 13px;border-radius:13px;display:inline-flex;align-items:center;gap:7px;font-weight:600}
+  .pair-hero .chip .dot{background:var(--accent)}
+  .pair-hero h3{font-size:22px;font-weight:600;margin:18px 0 8px;color:#14181d}
+  .pair-hero .sub{font-size:13px;color:var(--muted);text-align:center;line-height:1.6;max-width:430px}
+  .code-row{display:flex;gap:12px;margin:28px 0 22px}
+  .code-box{width:78px;height:100px;border-radius:12px;background:var(--surface-3);border:1px solid var(--border-2);display:grid;place-items:center;font-family:var(--mono);font-size:46px;font-weight:600;color:#14181d;
+    box-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 22px rgba(16,24,40,.06)}
+  .code-box.gap{position:relative}
+  .code-box.gap::after{content:"";position:absolute;right:-9px;top:42px;width:6px;height:6px;border-radius:50%;background:#b9c1cc}
+  .code-aux{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .ring{width:30px;height:30px;flex:none}
+  .pair-note{position:absolute;left:24px;right:24px;bottom:18px;font-size:12px;color:var(--muted);line-height:1.7;text-align:center;border-top:1px solid var(--border);padding-top:12px}
+  .pair-note b{color:#22272e;font-weight:600}
+
+  /* ---------- display runtime ---------- */
+  .screen{position:absolute;inset:0;overflow:hidden;background:
+      radial-gradient(900px 520px at 22% 18%,rgba(72,140,255,.30),transparent 62%),
+      radial-gradient(760px 520px at 82% 78%,rgba(20,170,210,.22),transparent 60%),
+      radial-gradient(600px 420px at 60% 30%,rgba(130,96,230,.14),transparent 65%),
+      linear-gradient(150deg,#eef3fb,#f2f5fa 55%,#e9eff8)}
+  .screen .bg-grid{position:absolute;inset:0;background:linear-gradient(rgba(15,108,189,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(15,108,189,.05) 1px,transparent 1px) 0 0/44px 44px}
+  .desk-win{position:absolute;border-radius:9px;background:#fff;border:1px solid rgba(15,108,189,.16);box-shadow:0 30px 60px rgba(31,50,74,.22);overflow:hidden;display:flex;flex-direction:column}
+  .desk-win .bar{height:34px;background:#f3f6fa;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:7px;padding:0 12px;font-size:11.5px;color:#333a44;flex:none}
+  .desk-win .bar i{width:8px;height:8px;border-radius:50%;display:block}
+  .desk-win .bar i:nth-child(1){background:#ff6b6b}.desk-win .bar i:nth-child(2){background:#f7b955}.desk-win .bar i:nth-child(3){background:#6ccb5f}
+  .desk-win .bar span{margin-left:8px}
+  .dw1{left:120px;top:92px;width:560px;height:400px}
+  .dw2{left:560px;top:210px;width:520px;height:360px}
+  .sheet{padding:14px 16px;display:grid;grid-template-columns:90px 1fr 1fr 1fr 1fr;font-size:11px;color:#333a44}
+  .sheet div{height:30px;border-bottom:1px solid #eef1f5;border-right:1px solid #f0f2f6;display:flex;align-items:center;padding:0 8px;font-family:var(--mono)}
+  .sheet div:nth-child(5n+1){color:#6d7682}
+  .sheet .hd{color:#14181d;background:#f5f7fa;font-weight:600}
+  .sheet .cell-a{color:var(--accent);font-weight:600}
+  .chart-area{flex:1;padding:14px 16px 16px;display:flex;gap:14px}
+  .bars{flex:1;display:flex;align-items:flex-end;gap:7px}
+  .bars i{flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#2b88d8,rgba(43,136,216,.25))}
+  .ring-stat{width:118px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:var(--muted)}
+  .taskbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);height:46px;padding:0 10px;border-radius:12px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.78);border:1px solid rgba(15,108,189,.16);backdrop-filter:blur(16px);box-shadow:0 8px 24px rgba(31,50,74,.14)}
+  .taskbar .ti{width:32px;height:32px;border-radius:7px;display:grid;place-items:center;color:#3a424d}
+  .taskbar .ti svg{width:17px;height:17px}
+  .taskbar .ti.on{background:var(--accent-soft);color:var(--accent);border:1px solid rgba(15,108,189,.22)}
+  .taskbar .sep{width:1px;height:18px;background:rgba(0,0,0,.12);margin:0 3px}
+  .d-pill{position:absolute;display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 13px;border-radius:14px;background:rgba(255,255,255,.9);border:1px solid rgba(15,108,189,.18);backdrop-filter:blur(10px);color:#1b2733;box-shadow:0 4px 14px rgba(31,50,74,.1)}
+  .d-pill .dot{background:#2fa84f}
+  .d-pill.tl{left:16px;top:16px}
+  .d-pill.tr{right:16px;top:16px;color:#1d4f7c;border-radius:8px}
+  .osd{position:absolute;left:16px;bottom:16px;width:392px;border-radius:12px;padding:13px 14px 12px;background:rgba(255,255,255,.93);border:1px solid rgba(15,108,189,.2);backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(31,50,74,.18)}
+  .osd .oh{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--accent);margin-bottom:10px;font-weight:600}
+  .osd .oh .r{margin-left:auto;color:var(--dim);font-weight:400;font-size:11px}
+  .osd .big{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .osd .big b{font-family:var(--mono);font-size:30px;font-weight:600;color:#14181d;letter-spacing:-.5px}
+  .osd .big span{font-size:12px;color:var(--muted)}
+  .osd .big .right{margin-left:auto;font-size:11.5px;color:var(--ok);display:flex;align-items:center;gap:6px;font-weight:600}
+  .segbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-bottom:9px;background:#e8ecf1}
+  .segbar i{display:block;height:100%}
+  .segbar .s1{background:#0f6cbd}.segbar .s2{background:#d98a00}.segbar .s3{background:#2fa84f}
+  .seglabel{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-bottom:11px}
+  .seglabel i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px}
+  .ogrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:9px}
+  .ocell{background:#f5f8fb;border:1px solid var(--border);border-radius:7px;padding:6px 8px}
+  .ocell .k{font-size:10px;color:var(--muted)}
+  .ocell .v{font-family:var(--mono);font-size:13.5px;font-weight:600;margin-top:2px;color:#14181d}
+  .ocell .v small{font-size:9.5px;color:var(--muted);font-weight:400;margin-left:2px}
+  .d-hint{position:absolute;right:16px;bottom:16px;font-size:11.5px;color:#3a4654;padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.86);border:1px solid rgba(15,108,189,.16);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(31,50,74,.08)}
+</style>
+</head>
+<body>
+<div class="page-head"><h1>Extended Display · Style C v2 — Fluent Light（简洁版）</h1><span>面向普通用户：去掉技术词，只保留「屏幕、连接、配对、延迟、网速」等日常说法</span></div>
+
+<div class="gallery">
+
+<!-- ============ 01 电脑端 · 屏幕列表 ============ -->
+<div class="shot">
+  <div class="cap"><b>01</b> 电脑端 — 主界面（我的扩展屏）</div>
+  <div class="win">
+    <div class="titlebar">
+      <div class="tb-left"><span class="app-logo">屏</span><span>无线扩展屏 · 电脑端</span></div>
+      <div class="tb-controls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+    </div>
+    <div class="win-body">
+      <aside class="sidebar">
+        <div class="brand"><span class="mark">屏</span><span class="name">无线扩展屏<small>电脑端</small></span></div>
+        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>屏幕<span class="badge">2</span></div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="13" height="10" rx="2"/><rect x="16" y="8" width="6" height="9" rx="1.5"/></svg>屏幕排列</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none"/></svg>连接</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>关于</div>
+        <div class="side-foot"><span class="dot"></span>已开启，可被连接</div>
+      </aside>
+      <main>
+        <div class="m-head">
+          <div><h2>屏幕</h2><p>把另一台设备变成这台电脑的扩展屏，像普通显示器一样使用</p></div>
+          <div class="m-actions"><span class="searching"><span class="dot blue"></span>正在查找附近的屏幕…</span><button class="btn primary">＋ 添加屏幕</button></div>
+        </div>
+
+        <article class="card device">
+          <div class="dev-head">
+            <div class="dev-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+            <div class="dev-id"><div class="dev-name">客厅电视<span class="tag">安卓电视</span></div><div class="dev-sub">已配对 · 上次连接 2 分钟前</div></div>
+            <span class="pill ok"><span class="dot"></span>已连接</span>
+          </div>
+          <div class="fields">
+            <div class="field"><div class="lab">分辨率</div><div class="select">1920 × 1080（全高清）</div></div>
+            <div class="field"><div class="lab">流畅度</div><div class="select">30 帧/秒</div></div>
+            <div class="field"><div class="lab">占用网速</div><div class="slider-row"><input type="range" min="2" max="20" step="0.5" value="8"><b>8 Mbps</b></div><div class="slider-scale"><span>更省网速</span><span>更清晰</span></div></div>
+          </div>
+          <div class="dev-foot">
+            <button class="btn small">断开连接</button><button class="btn small primary">应用更改</button>
+            <span class="more">更多设置</span>
+            <span class="hint">调整顺序：Windows 设置 › 显示</span>
+          </div>
+        </article>
+
+        <article class="card device">
+          <div class="dev-head">
+            <div class="dev-ico" style="background:#f0ecfb;border-color:rgba(123,97,214,.22);color:#6a4fc8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+            <div class="dev-id"><div class="dev-name">书房平板<span class="tag">Windows 电脑</span></div><div class="dev-sub">已配对 · 上次连接 昨天 22:14</div></div>
+            <span class="pill idle"><span class="dot"></span>未连接</span>
+          </div>
+          <div class="fields">
+            <div class="field"><div class="lab">分辨率</div><div class="select dim">2560 × 1440（2K）</div></div>
+            <div class="field"><div class="lab">流畅度</div><div class="select dim">30 帧/秒</div></div>
+            <div class="field"><div class="lab">占用网速</div><div class="slider-row"><input type="range" min="2" max="20" step="0.5" value="8"><b style="color:var(--muted)">8 Mbps</b></div><div class="slider-scale"><span>更省网速</span><span>更清晰</span></div></div>
+          </div>
+          <div class="dev-foot">
+            <button class="btn small primary">连接</button><button class="btn small">应用更改</button>
+            <span class="more">更多设置</span>
+            <span class="hint">上一次放在主屏左侧</span>
+          </div>
+        </article>
+
+        <section class="card layout">
+          <div class="layout-info">
+            <h3>屏幕排列</h3>
+            <p>连上后，它会出现在 Windows 的显示设置里，可以像普通显示器一样拖动位置、调整方向和大小。</p>
+            <span class="link">打开 Windows 显示设置 ↗</span>
+          </div>
+          <div class="layout-map">
+            <div class="mon v2"><span>书房平板</span><small>2560 × 1440</small></div>
+            <div class="mon main"><span>主屏幕</span><small>2560 × 1440</small></div>
+            <div class="mon v1"><span>客厅电视</span><small>1920 × 1080</small></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 02 电脑端 · 运行状态 ============ -->
+<div class="shot">
+  <div class="cap"><b>02</b> 电脑端 — 运行状态（连接情况一目了然）</div>
+  <div class="win">
+    <div class="titlebar">
+      <div class="tb-left"><span class="app-logo">屏</span><span>无线扩展屏 · 电脑端</span></div>
+      <div class="tb-controls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+    </div>
+    <div class="win-body">
+      <aside class="sidebar">
+        <div class="brand"><span class="mark">屏</span><span class="name">无线扩展屏<small>电脑端</small></span></div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>屏幕</div>
+        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l5-5 4 3 6-8 3 3"/></svg>运行状态</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="13" height="10" rx="2"/><rect x="16" y="8" width="6" height="9" rx="1.5"/></svg>屏幕排列</div>
+        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none"/></svg>连接</div>
+        <div class="side-foot"><span class="dot"></span>已开启，可被连接</div>
+      </aside>
+      <main>
+        <div class="m-head">
+          <div><h2>运行状态</h2><p>2 台屏幕正在显示 · 画面实时同步</p></div>
+          <div class="m-actions"><span class="searching">在屏幕角落显示调试信息 <span class="toggle on" style="margin-left:4px"></span></span><button class="btn">打开 Windows 显示设置 ↗</button></div>
+        </div>
+
+        <div class="status-strip">
+          <span class="dot"></span><b>2 台屏幕已连接</b><span class="sep"></span>
+          <span>已运行 <span class="mono">1 小时 24 分</span></span><span class="sep"></span>
+          <span>总网速 <span class="mono">16.3 Mbps</span></span>
+          <span class="right">所有画面正常</span>
+        </div>
+
+        <div class="live-grid">
+          <section class="card live">
+            <div class="thumb">
+              <div class="grid-bg"></div>
+              <div class="mock-win mw1"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:62%"></div><div class="line" style="width:84%"></div><div class="line" style="width:48%"></div><div class="line" style="width:72%"></div><div class="line" style="width:56%"></div></div>
+              <div class="mock-win mw2"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:70%"></div><div class="line" style="width:50%"></div><div class="line" style="width:82%"></div></div>
+              <div class="badge-tl"><span class="dot"></span>客厅电视</div>
+              <div class="badge-tr">1920×1080 · 30 帧/秒</div>
+            </div>
+            <div class="live-body">
+              <div class="metrics">
+                <div class="metric hl"><div class="k">画面延迟</div><div class="v">38<small>ms</small></div></div>
+                <div class="metric"><div class="k">网络波动</div><div class="v">4.1<small>ms</small></div></div>
+                <div class="metric"><div class="k">网速</div><div class="v">8.2<small>Mbps</small></div></div>
+                <div class="metric"><div class="k">画面丢失</div><div class="v good">0.0<small>%</small></div></div>
+              </div>
+              <div class="spark"><span class="cap">延迟变化 · 近 1 分钟</span>
+                <svg viewBox="0 0 420 36" preserveAspectRatio="none"><polyline fill="none" stroke="#0f6cbd" stroke-width="1.6" points="0,24 21,22 42,25 63,20 84,23 105,19 126,22 147,24 168,21 189,18 210,22 231,25 252,23 273,20 294,22 315,26 336,23 357,21 378,19 399,22 420,20"/><polyline fill="none" stroke="rgba(15,108,189,.12)" stroke-width="6" points="0,24 21,22 42,25 63,20 84,23 105,19 126,22 147,24 168,21 189,18 210,22 231,25 252,23 273,20 294,22 315,26 336,23 357,21 378,19 399,22 420,20"/></svg>
+              </div>
+              <div class="live-foot"><span>画面 <b>30 帧/秒</b></span><span>状态 <b>流畅</b></span><span>已连接 <b>1 小时 24 分</b></span><span class="right">延迟稳定</span></div>
+            </div>
+          </section>
+
+          <section class="card live">
+            <div class="thumb" style="background:radial-gradient(420px 220px at 82% 15%,rgba(140,110,235,.38),transparent 65%),radial-gradient(380px 240px at 14% 85%,rgba(40,170,210,.34),transparent 60%),linear-gradient(140deg,#e6e2fa,#eef1fb 60%,#e4edf9)">
+              <div class="grid-bg"></div>
+              <div class="mock-win mw1" style="left:60px;top:40px;width:340px;height:150px"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:44%"></div><div class="line" style="width:78%"></div><div class="line" style="width:66%"></div><div class="line" style="width:38%"></div></div>
+              <div class="mock-win mw2" style="left:430px;top:88px;width:170px;height:108px"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:74%"></div><div class="line" style="width:52%"></div></div>
+              <div class="badge-tl"><span class="dot" style="background:#7b61d6"></span>书房平板</div>
+              <div class="badge-tr">2560×1440 · 30 帧/秒</div>
+            </div>
+            <div class="live-body">
+              <div class="metrics">
+                <div class="metric hl"><div class="k">画面延迟</div><div class="v">44<small>ms</small></div></div>
+                <div class="metric"><div class="k">网络波动</div><div class="v">6.8<small>ms</small></div></div>
+                <div class="metric"><div class="k">网速</div><div class="v">8.1<small>Mbps</small></div></div>
+                <div class="metric"><div class="k">画面丢失</div><div class="v good">0.1<small>%</small></div></div>
+              </div>
+              <div class="spark"><span class="cap">延迟变化 · 近 1 分钟</span>
+                <svg viewBox="0 0 420 36" preserveAspectRatio="none"><polyline fill="none" stroke="#7b61d6" stroke-width="1.6" points="0,18 21,22 42,24 63,21 84,26 105,23 126,27 147,22 168,24 189,20 210,23 231,25 252,21 273,24 294,22 315,26 336,23 357,25 378,22 399,21 420,23"/><polyline fill="none" stroke="rgba(123,97,214,.14)" stroke-width="6" points="0,18 21,22 42,24 63,21 84,26 105,23 126,27 147,22 168,24 189,20 210,23 231,25 252,21 273,24 294,22 315,26 336,23 357,25 378,22 399,21 420,23"/></svg>
+              </div>
+              <div class="live-foot"><span>画面 <b>29 帧/秒</b></span><span>状态 <b>流畅</b></span><span>已连接 <b>1 小时 24 分</b></span><span class="right">延迟稳定</span></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="eventbar"><b>01:24:31</b> 书房平板重新连接 <span style="color:#b9c1cc">│</span> <b>01:20:02</b> 客厅电视分辨率改为 1920×1080 <span style="color:#b9c1cc">│</span> <b>01:18:47</b> 开始连接 2 台屏幕</div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 03 显示端 · 配对与设置 ============ -->
+<div class="shot">
+  <div class="cap"><b>03</b> 显示端 — 配对与设置（客厅电视看到的画面）</div>
+  <div class="win">
+    <div class="titlebar">
+      <div class="tb-left"><span class="app-logo">屏</span><span>无线扩展屏 · 显示端 — 客厅电视</span></div>
+      <div class="tb-controls"><span>—</span><span>▢</span><span class="close">✕</span></div>
+    </div>
+    <div class="disp-body">
+      <div class="col-l">
+        <section class="card card-pad">
+          <div class="local">
+            <div class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+            <div><div class="nm">客厅电视</div><div class="ds">已联网 · 等待电脑连接</div></div>
+            <span class="pill idle" style="margin-left:auto"><span class="dot"></span>待连接</span>
+          </div>
+        </section>
+
+        <section class="card card-pad">
+          <div class="sec-title">已配对的电脑</div>
+          <div class="hostline">
+            <div class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+            <div><div class="hn">书房电脑<span class="trust">已记住</span></div><div class="hs">Windows 电脑 · 上次连接 1 小时 24 分前</div></div>
+            <button class="btn small danger" style="margin-left:auto">取消配对</button>
+          </div>
+        </section>
+
+        <section class="card card-pad" style="flex:1;min-height:0">
+          <div class="sec-title">显示设置</div>
+          <div class="set-list">
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/></svg></span><span class="t">全屏显示<small>连接后铺满整个屏幕</small></span><span class="right"><span class="toggle on"></span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v9M7 6.5a8 8 0 1 0 10 0"/></svg></span><span class="t">开机自动启动<small>打开电视后自动启动本软件</small></span><span class="right"><span class="toggle on"></span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="t">自动连接<small>开机后自动连上已配对的电脑</small></span><span class="right"><span class="toggle on"></span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17l5-5 4 3 6-8"/></svg></span><span class="t">显示调试信息<small>在画面角落显示延迟、网速等信息</small></span><span class="right"><span class="toggle on"></span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></span><span class="t">使用显卡</span><span class="right"><span class="select">自动选择</span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span class="t">设备名称</span><span class="right"><span class="select">客厅电视</span></span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-r">
+        <section class="card pair-hero">
+          <span class="chip"><span class="dot"></span>等待连接</span>
+          <h3>在电脑上输入配对码</h3>
+          <div class="sub">打开电脑上的「无线扩展屏」，点击「添加屏幕」，选择这台电视，再输入下面的 6 位数字</div>
+          <div class="code-row">
+            <div class="code-box gap">4</div><div class="code-box gap">8</div><div class="code-box gap">2</div>
+            <div class="code-box gap">9</div><div class="code-box gap">1</div><div class="code-box">3</div>
+          </div>
+          <div class="code-aux">
+            <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#e4e9f0" stroke-width="2.5"/><circle cx="18" cy="18" r="15" fill="none" stroke="#0f6cbd" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="14" transform="rotate(-90 18 18)"/></svg>
+            <span><b style="color:#14181d;font-family:var(--mono)">118</b> 秒后自动更换</span>
+            <span style="color:#c3cad4">·</span><span>已试 0 / 5 次</span>
+            <button class="btn small ghost" style="margin-left:8px">换一个码</button>
+          </div>
+          <div class="pair-note">配对成功后，这台电视会<b>记住这台电脑</b>，以后电脑可以直接连接，不用再输入配对码。同一时间只能连接一台电脑；想换电脑，请先点「取消配对」。</div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 04 显示端 · 全屏显示 ============ -->
+<div class="shot">
+  <div class="cap"><b>04</b> 显示端 — 全屏显示（角落可显示调试信息）</div>
+  <div class="win">
+    <div class="screen">
+      <div class="bg-grid"></div>
+      <div class="desk-win dw1">
+        <div class="bar"><i></i><i></i><i></i><span>季度汇报.xlsx — 从电脑主屏拖到这里的窗口</span></div>
+        <div class="sheet">
+          <div class="hd">项目</div><div class="hd">Q1</div><div class="hd">Q2</div><div class="hd">Q3</div><div class="hd">Q4</div>
+          <div>显示模组</div><div>1,240</div><div class="cell-a">1,560</div><div>1,820</div><div>2,040</div>
+          <div>编码网关</div><div>860</div><div>910</div><div class="cell-a">1,120</div><div>1,280</div>
+          <div>无线模块</div><div>2,100</div><div>2,340</div><div>2,520</div><div class="cell-a">2,980</div>
+          <div>配件</div><div>420</div><div>460</div><div>505</div><div>560</div>
+          <div>软件授权</div><div class="cell-a">310</div><div>360</div><div>410</div><div>470</div>
+          <div>服务</div><div>180</div><div>200</div><div>220</div><div>260</div>
+        </div>
+      </div>
+      <div class="desk-win dw2">
+        <div class="bar"><i></i><i></i><i></i><span>任务管理器 — 性能</span></div>
+        <div class="chart-area">
+          <div class="bars"><i style="height:34%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:68%"></i><i style="height:58%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:74%"></i><i style="height:48%"></i><i style="height:56%"></i><i style="height:70%"></i><i style="height:64%"></i></div>
+          <div class="ring-stat">
+            <svg width="86" height="86" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#e4e9f0" stroke-width="3"/><circle cx="18" cy="18" r="15" fill="none" stroke="#0f6cbd" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="66" transform="rotate(-90 18 18)"/></svg>
+            <span>GPU 30% · CPU 12%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="taskbar">
+        <div class="ti"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></svg></div>
+        <div class="ti on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg></div>
+        <div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <div class="sep"></div>
+        <div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v12H4zM4 10h16"/></svg></div>
+      </div>
+
+      <div class="d-pill tl"><span class="dot"></span>书房电脑 · 已连接</div>
+      <div class="d-pill tr">1920×1080 · 30 帧/秒 · 8.0 Mbps</div>
+
+      <div class="osd">
+        <div class="oh">调试信息<span class="r">按 F1 隐藏</span></div>
+        <div class="big"><b>36</b><span>ms 画面延迟</span><span class="right"><span class="dot"></span>连接良好</span></div>
+        <div class="segbar"><i class="s1" style="width:25%"></i><i class="s2" style="width:14%"></i><i class="s3" style="width:61%"></i></div>
+        <div class="seglabel"><span><i style="background:#0f6cbd"></i>电脑处理 9 ms</span><span><i style="background:#d98a00"></i>网络传输 5 ms</span><span><i style="background:#2fa84f"></i>屏幕显示 22 ms</span></div>
+        <div class="ogrid">
+          <div class="ocell"><div class="k">网络波动</div><div class="v">4.1<small>ms</small></div></div>
+          <div class="ocell"><div class="k">网速</div><div class="v">8.1<small>Mbps</small></div></div>
+          <div class="ocell"><div class="k">帧率</div><div class="v">29.8<small>帧/秒</small></div></div>
+          <div class="ocell"><div class="k">画面丢失</div><div class="v" style="color:#0f7b0f">0.0<small>%</small></div></div>
+        </div>
+        <svg viewBox="0 0 360 30" preserveAspectRatio="none" style="width:100%;height:30px;display:block"><polyline fill="none" stroke="#0f6cbd" stroke-width="1.5" points="0,19 18,17 36,20 54,16 72,18 90,15 108,18 126,20 144,17 162,14 180,18 198,21 216,19 234,16 252,18 270,22 288,19 306,17 324,15 342,18 360,16"/></svg>
+      </div>
+
+      <div class="d-hint">按 Esc 退出全屏 · 按 F1 显示/隐藏调试信息</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
