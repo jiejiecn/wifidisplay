@@ -2,7 +2,11 @@
 // ScreenManager with a fake session, a fake virtual display and an injected clock. No sockets, no screens.
 #include <gtest/gtest.h>
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #include <deque>
 #include <filesystem>
@@ -14,6 +18,10 @@
 #include "ed/util/json_file.h"
 
 namespace {
+
+#ifndef _WIN32
+unsigned long GetCurrentProcessId() { return static_cast<unsigned long>(getpid()); }
+#endif
 
 using namespace ed::host;
 namespace net = ed::net;

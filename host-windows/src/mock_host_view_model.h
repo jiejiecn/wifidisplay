@@ -9,6 +9,7 @@ struct MockOptions {
   // "reconnecting", "error" (and the second screen failed), "two" (both connected), "none" (no screens)
   std::wstring state;
   std::wstring driver;  // "missing", "installing", "failed", "restart", "refused", "broken", "update", "modes"
+                        // macOS: "permission", "reopen", "unsupported"
   std::wstring dialog;  // "empty", "busy", "error"
   bool allNearby = false;  // all four kinds of rows
 };
@@ -35,9 +36,14 @@ class MockHostViewModel : public IHostViewModel {
   bool autostart() const override { return autostart_; }
   void setAutostart(bool on) override { autostart_ = on; }
   std::vector<GpuChoice> gpuChoices() const override {
+#ifndef _WIN32
+    // Only the system default GPU is listed on macOS.
+    return {{L"自动选择"}, {L"Intel UHD Graphics 630", ed::codec::vendorFromPciId(0x8086)}};
+#else
     return {{L"自动选择"},
             {L"NVIDIA GeForce RTX 4070", ed::codec::vendorFromPciId(0x10DE)},
             {L"Intel UHD Graphics 770", ed::codec::vendorFromPciId(0x8086)}};
+#endif
   }
 
   std::wstring appVersion() const override { return L"" ED_VERSION; }

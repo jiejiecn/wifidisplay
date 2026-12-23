@@ -42,6 +42,7 @@ MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(op
                  {L"客厅电视", L"1920 × 1080", 2560, 0, 1920, 1080, Kind::Virtual1},
                  {L"书房平板", L"2560 × 1440", 4480, 0, 2560, 1440, Kind::Virtual2}};
   }
+#ifdef _WIN32
   if (!options.driver.empty()) {
     DriverCardInput card;
     if (options.driver == L"installing") {
@@ -63,6 +64,19 @@ MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(op
     }
     driver_ = driverCardFor(card);
   }
+#else
+  if (!options.driver.empty()) {
+    PermissionCardInput card;
+    if (options.driver == L"permission") {
+      card.access = CaptureAccess::Needed;
+    } else if (options.driver == L"reopen") {
+      card.access = CaptureAccess::Restart;
+    } else if (options.driver == L"unsupported") {
+      card.virtualDisplays = false;
+    }
+    driver_ = driverCardFor(card);
+  }
+#endif
   if (!options.dialog.empty()) {
     dialog_ = {true, L"客厅电视"};
     if (options.dialog == L"busy") {

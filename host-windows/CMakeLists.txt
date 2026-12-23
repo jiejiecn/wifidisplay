@@ -15,6 +15,7 @@ add_executable(ed-host WIN32
   src/main.cpp
   src/autostart.cpp
   src/live_host_view_model.cpp
+  src/live_host_view_model_win.cpp
   src/mock_host_view_model.cpp
   src/pair_dialog.cpp
   src/host_window.cpp

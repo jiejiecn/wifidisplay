@@ -36,7 +36,7 @@ struct EncodedFrame {
 struct IEncoder {
     virtual ~IEncoder() = default;
     // Picks and opens an encoder (encoderAttemptOrder). `source` is the device of the frames to come.
-    virtual bool configure(ID3D11Device* source, const EncodeConfig& config, std::string* err) = 0;
+    virtual bool configure(FrameDevice* source, const EncodeConfig& config, std::string* err) = 0;
     // Encodes one frame; the sink is called on this thread before encode() returns. A failing encoder is
     // replaced by the next one of the attempt order. False: no encoder can encode this frame.
     virtual bool encode(const CapturedFrame& frame, const std::function<void(EncodedFrame&&)>& sink) = 0;
@@ -48,6 +48,10 @@ struct IEncoder {
     virtual bool crossAdapter() const { return false; }
 };
 
+#ifdef _WIN32
 std::unique_ptr<IEncoder> createMfEncoder();
+#else
+std::unique_ptr<IEncoder> createVideoToolboxEncoder();
+#endif
 
 }  // namespace ed::host

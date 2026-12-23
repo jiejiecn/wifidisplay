@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "ed/codec/codec_options.h"
+#include "ed/host/platform_types.h"
 #include "ed/host/session.h"
 #include "ed/host/virtual_display.h"
 #include "ed/net/endpoint.h"

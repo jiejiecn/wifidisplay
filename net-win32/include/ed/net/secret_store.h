@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// DPAPI protection of secrets at rest for the current user (ADR-004).
+// DPAPI protection of secrets at rest for the current user (ADR-004). macOS does not encrypt them: there
+// the file permissions protect identity.json (ADR-008).
 #pragma once
 
 #include <cstdint>

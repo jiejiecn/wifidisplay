@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-无线扩展显示器（Extended Display）：Host（Windows 10/11 x64）通过局域网把 Display（Windows 7~11 x64 / Android 11+）变成一块 Windows 扩展显示器。仅传视频，H.264，默认 1080p60 / 10 Mbps，单 Host 最多 2 台 Display，6 位码配对后永久信任，GPL-3.0-only，GitHub 私有 Monorepo。
+无线扩展显示器（Extended Display）：Host（Windows 10/11 x64 / macOS 13.3+）通过局域网把 Display（Windows 7~11 x64 / Android 11+）变成一块扩展显示器。仅传视频，H.264，默认 1080p60 / 10 Mbps，单 Host 最多 2 台 Display，6 位码配对后永久信任，GPL-3.0-only，GitHub 私有 Monorepo。
 
 ## 先读文档
 
@@ -31,6 +31,7 @@
 
 - 工具链：VS2022 BuildTools（MSVC x64）+ 自带 CMake/Ninja；vcpkg 位于 `%USERPROFILE%\vcpkg`（`VCPKG_ROOT`）。
 - Git Bash 下：`cmd //c "tools\msvc.cmd cmake --preset win-x64-debug"`，`cmd //c "tools\msvc.cmd cmake --build --preset win-x64-debug"`，`cmd //c "tools\msvc.cmd ctest --preset win-x64-debug"`。
+- macOS：`tools/macos.sh configure|build|test`（预设 `macos-debug`）；共用源码改动后运行 `tools/check-windows-syntax.sh`。见 `docs/06-macos-host-tasks.md`。
 - UI 截图验收：`<app>.exe --screenshot <out.png> --page <name>`（见 ADR-006）。
 
 ## 工程约定

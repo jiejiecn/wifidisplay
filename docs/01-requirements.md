@@ -26,6 +26,7 @@
 | 角色 | 平台 | 备注 |
 |---|---|---|
 | Host | Windows 10 / 11 x64 | 不支持 ARM64 Windows；Win7 不做 Host |
+| Host | macOS 13.3+（Intel / Apple 芯片） | 2026-12-23 起，见 ADR-008；功能与 Windows 电脑端相同，差异见 `docs/02-architecture.md` §3.4 |
 | Display（桌面） | Windows 7 SP1 ~ 11 x64 | 不支持 ARM64 Windows |
 | Display（移动/大屏） | Android 11+ | 主要面向电视、电视盒子、投影仪 |
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// AES-128-GCM media packet cipher on CNG (docs/03-protocol.md section 4.1), Windows 7 SP1
-// compatible.
+// AES-128-GCM media packet cipher (docs/03-protocol.md section 4.1): CNG on Windows (7 SP1
+// compatible), CryptoKit on macOS.
 #pragma once
 
 #include <memory>
@@ -11,7 +11,7 @@
 namespace ed::net {
 
 // IV = 4 byte salt || packetSeq (8 bytes little-endian). The key handle lives as long as the
-// object and seal / open allocate nothing. Not thread safe.
+// object; on Windows seal / open allocate nothing. Not thread safe.
 class AesGcm final : public proto::IPacketCipher {
  public:
     // `key`: 16 byte AES key then 4 byte salt (SessionKeys::mediaKey). nullptr on failure.

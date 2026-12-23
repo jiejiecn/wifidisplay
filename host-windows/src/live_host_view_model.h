@@ -6,8 +6,6 @@
 // Other threads only post tasks to it through a hidden window; the log writer is thread safe and also written
 // from the sessions' control threads.
 #pragma once
-#include <windows.h>
-
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -18,12 +16,16 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
 #include "ed/host/driver_status.h"
+#endif
+#include "ed/host/platform_types.h"
 #include "ed/host/screen_manager.h"
 #include "ed/net/mdns.h"
 #include "ed/util/json_file.h"
 #include "driver_card.h"
 #include "host_view_model.h"
+#include "ui_dispatcher.h"
 
 namespace ed::host {
 
@@ -41,29 +43,9 @@ struct CliConnection {
   bool noVirtual = false;
 };
 
-// %LOCALAPPDATA%\ExtendedDisplay, or ED_DATA_DIR.
+// %LOCALAPPDATA%\ExtendedDisplay (macOS: ~/Library/Application Support/ExtendedDisplay, mode 0700), or
+// ED_DATA_DIR.
 std::filesystem::path dataDirectory();
-
-// Runs tasks posted from any thread on the thread that created the object (which must pump messages). Its
-// hidden top-level window also gets the broadcasts and a timer.
-class UiDispatcher {
- public:
-  UiDispatcher();
-  ~UiDispatcher();  // drops tasks that have not run
-  UiDispatcher(const UiDispatcher&) = delete;
-  UiDispatcher& operator=(const UiDispatcher&) = delete;
-  void post(std::function<void()> task);
-  std::function<void()> onTimer;          // every 250 ms
-  std::function<void()> onDisplayChange;  // WM_DISPLAYCHANGE
-  std::function<void()> onResume;         // the computer woke up
-
- private:
-  static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
-  void run();
-  HWND hwnd_ = nullptr;
-  std::mutex mutex_;  // guards tasks_
-  std::vector<std::function<void()>> tasks_;
-};
 
 class LiveHostViewModel : public IHostViewModel {
  public:
@@ -142,6 +124,11 @@ class LiveHostViewModel : public IHostViewModel {
     std::wstring name;
   };
 
+  // ---- per platform
+  void platformOpen();   // end of the constructor's setup, persistent runs only
+  void platformClose();  // destructor
+  void platformTick();   // every 250 ms, after the manager's
+
   void onManagerChanged();
   void followQuick();
   // Why there are no virtual screens, asked anew at most every 2 s while there are none.
@@ -171,6 +158,7 @@ class LiveHostViewModel : public IHostViewModel {
   int nearbyAttempt_ = 0;
   std::map<int, std::wstring> notices_;  // by screen id: a refusal to show in its row
   std::vector<Quick> quick_;
+#ifdef _WIN32
   Install install_ = Install::Idle;
   DriverState driver_ = DriverState::NotInstalled;  // why there is no virtual screen
   bool updateAvailable_ = false;                    // the component lacks the 75 Hz modes
@@ -180,6 +168,14 @@ class LiveHostViewModel : public IHostViewModel {
   int installChecks_ = 0;
   struct Installer;
   std::shared_ptr<Installer> installer_;
+#else
+  CaptureAccess access_ = CaptureAccess::Allowed;
+  bool allowedAtStart_ = true;
+  bool asked_ = false;  // 打开系统设置 was used: look for the grant
+  std::int64_t checkedMs_ = 0;
+  struct Probe;  // asks a new process, which sees a grant this one does not
+  std::shared_ptr<Probe> probe_;
+#endif
   std::mutex cliMutex_;  // guards cli_
   std::vector<CliState> cli_;
   std::int64_t lastRefresh_ = 0;

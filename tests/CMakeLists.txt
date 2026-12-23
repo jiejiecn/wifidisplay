@@ -44,7 +44,13 @@ if(TARGET ed_net)
     net/stores_test.cpp
     net/secure_channel_test.cpp)
   ed_apply_defaults(ed_net_tests WIN7)
-  target_link_libraries(ed_net_tests PRIVATE ed::net ws2_32 GTest::gtest GTest::gtest_main)
+  target_link_libraries(ed_net_tests PRIVATE ed::net GTest::gtest GTest::gtest_main)
+  if(WIN32)
+    target_link_libraries(ed_net_tests PRIVATE ws2_32)
+  else()
+    # Tests that use plain sockets include the Winsock subset of net-macos.
+    target_include_directories(ed_net_tests PRIVATE ${PROJECT_SOURCE_DIR}/net-macos/src)
+  endif()
   gtest_discover_tests(ed_net_tests)
 endif()
 
@@ -63,7 +69,7 @@ if(TARGET ed_ui)
 endif()
 
 # HostSession against a fake display on 127.0.0.1 (host-windows/core).
-if(ED_BUILD_HOST AND TARGET ed_host_core)
+if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core)
   add_executable(ed_host_tests host/session_test.cpp host/settings_test.cpp host/screen_manager_test.cpp
     host/pair_dialog_test.cpp host/tray_menu_test.cpp
     ${CMAKE_SOURCE_DIR}/host-windows/src/tray_menu.cpp
@@ -94,6 +100,17 @@ if(ED_BUILD_HOST AND TARGET ed_host_core AND TARGET ed_ui)
   target_link_libraries(ed_host_ui_tests PRIVATE ed::host_core ed::driver_setup_core ed::ui ed::common imm32 shell32
     GTest::gtest GTest::gtest_main)
   gtest_discover_tests(ed_host_ui_tests)
+# macOS: the portable Host tests (the others drive the Win32 application) and the Mac core's own.
+if(APPLE AND ED_BUILD_HOST AND TARGET ed_host_core)
+  add_executable(ed_host_tests host/session_test.cpp host/screen_manager_test.cpp)
+  ed_apply_defaults(ed_host_tests)
+  target_link_libraries(ed_host_tests PRIVATE ed::host_core ed::net GTest::gtest GTest::gtest_main)
+  # Session tests measure frame rates with a real encoder: ctest -j runs nothing beside them.
+  gtest_discover_tests(ed_host_tests TEST_FILTER "-Session.*")
+  gtest_discover_tests(ed_host_tests TEST_FILTER "Session.*" PROPERTIES RUN_SERIAL TRUE)
+endif()
+if(APPLE AND ED_BUILD_HOST AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/host-macos/CMakeLists.txt)
+  add_subdirectory(host-macos)
 endif()
 
 # DisplaySession against a fake Host on 127.0.0.1 (software decoder, no window).
@@ -140,7 +157,7 @@ if(ED_BUILD_HOST AND TARGET ed_driver_setup_core)
 endif()
 
 # Virtual screen placement; with ED_TEST_VDD=1 also live tests against the installed driver.
-if(ED_BUILD_HOST AND TARGET ed_host_core)
+if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core)
   add_executable(ed_vdd_tests host/virtual_display_test.cpp)
   ed_apply_defaults(ed_vdd_tests)
   target_include_directories(ed_vdd_tests PRIVATE ${CMAKE_SOURCE_DIR}/host-windows/core/src)
