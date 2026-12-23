@@ -28,14 +28,43 @@
       "displayName": "Windows x64 Release",
       "inherits": "win-x64-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "macos-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "13.3",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets",
+        "VCPKG_INSTALLED_DIR": "${sourceDir}/build/vcpkg_installed"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
+      "name": "macos-debug",
+      "displayName": "macOS Debug",
+      "inherits": "macos-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "macos-release",
+      "displayName": "macOS Release",
+      "inherits": "macos-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     }
   ],
   "buildPresets": [
     { "name": "win-x64-debug",   "configurePreset": "win-x64-debug" },
-    { "name": "win-x64-release", "configurePreset": "win-x64-release" }
+    { "name": "win-x64-release", "configurePreset": "win-x64-release" },
+    { "name": "macos-debug",     "configurePreset": "macos-debug" },
+    { "name": "macos-release",   "configurePreset": "macos-release" }
   ],
   "testPresets": [
     { "name": "win-x64-debug",   "configurePreset": "win-x64-debug",   "output": { "outputOnFailure": true } },
-    { "name": "win-x64-release", "configurePreset": "win-x64-release", "output": { "outputOnFailure": true } }
+    { "name": "win-x64-release", "configurePreset": "win-x64-release", "output": { "outputOnFailure": true } },
+    { "name": "macos-debug",     "configurePreset": "macos-debug",     "output": { "outputOnFailure": true } },
+    { "name": "macos-release",   "configurePreset": "macos-release",   "output": { "outputOnFailure": true } }
   ]
 }

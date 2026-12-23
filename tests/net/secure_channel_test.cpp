@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Handshake and sealed traffic over real ControlChannels on 127.0.0.1.
+#ifdef _WIN32
 #include <winsock2.h>
+#else
+#include "winsock.h"  // net-macos
+#endif
 
 #include <gtest/gtest.h>
 

@@ -12,7 +12,9 @@ namespace ed::net {
 
 namespace {
 constexpr int kBufferBytes = 4 * 1024 * 1024;
+#ifdef _WIN32
 constexpr DWORD kSioUdpConnReset = _WSAIOW(IOC_VENDOR, 12);  // SIO_UDP_CONNRESET
+#endif
 constexpr std::uint64_t kSendTimeoutUs = 50'000;
 }  // namespace
 
@@ -37,10 +39,12 @@ struct UdpSocket::Impl {
         const BOOL exclusive = TRUE;
         setsockopt(s.get(), SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
                    reinterpret_cast<const char*>(&exclusive), sizeof exclusive);
+#ifdef _WIN32
         BOOL reportReset = FALSE;
         DWORD bytes = 0;
         WSAIoctl(s.get(), kSioUdpConnReset, &reportReset, sizeof reportReset, nullptr, 0, &bytes,
                  nullptr, nullptr);
+#endif
         // Also switches the socket to non-blocking mode.
         if (WSAEventSelect(s.get(), readable.get(), FD_READ) != 0) return false;
         wake.reset();

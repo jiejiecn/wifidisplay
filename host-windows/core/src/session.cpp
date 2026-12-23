@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // HostSession: see ed/host/session.h for the threads.
-#include <windows.h>
-
-#include <avrt.h>
-#include <mmsystem.h>
-
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -25,12 +20,16 @@
 #include "ed/net/udp_socket.h"
 #include "ed/proto/fragmenter.h"
 #include "ed/stats/stats.h"
-#include "win_util.h"
+#ifdef _WIN32
+#include "session_platform_win.h"
+#else
+#include "session_platform_mac.h"
+#endif
 
 namespace ed::host {
 namespace {
 
-constexpr std::uint32_t kProtocol = proto::kProtocolVersion;
+[[maybe_unused]] constexpr std::uint32_t kProtocol = proto::kProtocolVersion;
 constexpr std::uint64_t kStatsUs = 500'000;
 constexpr std::uint64_t kSlotToleranceUs = 2'000;  // docs/02-architecture.md section 3.2, 发送节拍
 // Frames up to this many packets (about 45 KB) leave at once; larger ones are sent in bursts of
@@ -47,104 +46,16 @@ constexpr std::uint64_t kLostReportUs = 1'000'000;  // capture gone this long: o
 constexpr std::uint64_t kLostRepeatUs = 2'000'000;
 constexpr std::uint64_t kReopenUs = 200'000;
 
-// Sleeps with sub-millisecond accuracy and can be woken.
-class Sleeper {
- public:
-    Sleeper()
-        : timer_(CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*HIGH_RESOLUTION*/, TIMER_ALL_ACCESS)),
-          wake_(CreateEventW(nullptr, TRUE, FALSE, nullptr)) {}
-    ~Sleeper() {
-        if (timer_) CloseHandle(timer_);
-        if (wake_) CloseHandle(wake_);
-    }
-    Sleeper(const Sleeper&) = delete;
-    Sleeper& operator=(const Sleeper&) = delete;
-
-    // Manual reset: once woken for good (stop), every later wait returns at once.
-    void wakeForever() { SetEvent(wake_); }
-
-    void until(std::uint64_t us) const {
-        const std::uint64_t now = qpcNowUs();
-        if (us <= now) return;
-        LARGE_INTEGER due{};
-        due.QuadPart = -static_cast<LONGLONG>((us - now) * 10);
-        if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
-            const HANDLE handles[2] = {wake_, timer_};
-            WaitForMultipleObjects(2, handles, FALSE, INFINITE);
-        } else {
-            WaitForSingleObject(wake_, static_cast<DWORD>((us - now) / 1000));
-        }
-    }
-
- private:
-    HANDLE timer_;
-    HANDLE wake_;
-};
-
-// Raised priority, millisecond timers (AcquireNextFrame) and per-monitor DPI awareness for one thread.
-class MediaThreadSetup {
- public:
-    MediaThreadSetup() {
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        DWORD index = 0;
-        mmcss_ = AvSetMmThreadCharacteristicsW(L"Capture", &index);
-        if (!mmcss_) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-        timeBeginPeriod(1);
-    }
-    ~MediaThreadSetup() {
-        timeEndPeriod(1);
-        if (mmcss_) AvRevertMmThreadCharacteristics(mmcss_);
-    }
-    MediaThreadSetup(const MediaThreadSetup&) = delete;
-    MediaThreadSetup& operator=(const MediaThreadSetup&) = delete;
-
- private:
-    HANDLE mmcss_ = nullptr;
-};
-
-std::unique_ptr<IFrameSource> openDxgiSource(const StreamSettings& settings, std::string* err) {
+std::unique_ptr<IFrameSource> openDefaultSource(const StreamSettings& settings, std::string* err) {
     for (const OutputInfo& output : enumerateOutputs()) {
         if (settings.output.empty() ? !output.primary : output.deviceName != settings.output) continue;
-        auto source = createDxgiFrameSource();
+        auto source = createPlatformSource();
         if (!source->start(output, err)) return nullptr;
         return source;
     }
     fail(err, "the display to capture was not found");
     return nullptr;
 }
-
-// The computer does not go to sleep while this thread lives (the display may still turn off here).
-class KeepAwake {
- public:
-    KeepAwake() { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED); }
-    ~KeepAwake() { SetThreadExecutionState(ES_CONTINUOUS); }
-    KeepAwake(const KeepAwake&) = delete;
-    KeepAwake& operator=(const KeepAwake&) = delete;
-};
-
-// Process CPU time in percent of all processors.
-class CpuMeter {
- public:
-    std::optional<double> sample() {
-        FILETIME creation, exit, kernel, user;
-        if (!GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel, &user)) return std::nullopt;
-        const auto value = [](const FILETIME& t) {
-            return (static_cast<std::uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
-        };
-        const std::uint64_t cpu = (value(kernel) + value(user)) / 10;  // us
-        const std::uint64_t now = qpcNowUs();
-        std::optional<double> result;
-        const DWORD processors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-        if (lastUs_ != 0 && now > lastUs_ && processors != 0)
-            result = 100.0 * static_cast<double>(cpu - lastCpu_) / static_cast<double>(now - lastUs_) / processors;
-        lastUs_ = now;
-        lastCpu_ = cpu;
-        return result;
-    }
-
- private:
-    std::uint64_t lastUs_ = 0, lastCpu_ = 0;
-};
 
 bool sameGpu(const std::optional<LUID>& a, const std::optional<LUID>& b) {
     return a.has_value() == b.has_value() && (!a || sameLuid(*a, *b));
@@ -640,10 +551,10 @@ struct HostSession::Impl {
         std::string error;
         if (reopenSource) {
             encoder.reset();
-            source = options.openSource ? options.openSource(next, &error) : openDxgiSource(next, &error);
+            source = options.openSource ? options.openSource(next, &error) : openDefaultSource(next, &error);
             if (!source) return failMedia(SessionError::CaptureFailed, error);
         }
-        if (!encoder) encoder = options.createEncoder ? options.createEncoder() : createMfEncoder();
+        if (!encoder) encoder = options.createEncoder ? options.createEncoder() : createPlatformEncoder();
         const EncodeConfig config{next.encoder, next.gpu, next.width, next.height, next.fps, next.kbps};
         if (!encoder || !encoder->configure(source->device(), config, &error))
             return failMedia(SessionError::EncoderFailed, error);
@@ -729,7 +640,7 @@ struct HostSession::Impl {
         StreamSettings next = applied;
         next.output = output;
         std::string error;
-        auto opened = options.openSource ? options.openSource(next, &error) : openDxgiSource(next, &error);
+        auto opened = options.openSource ? options.openSource(next, &error) : openDefaultSource(next, &error);
         if (!opened) {
             log::debug("session: the output does not open yet: {}", error);
             reopenAtUs = qpcNowUs() + kReopenUs;
@@ -766,7 +677,7 @@ struct HostSession::Impl {
         const std::uint64_t deadline = qpcNowUs() + kOutputWaitUs;
         std::string error;
         while (!mediaStop) {
-            source = options.openSource ? options.openSource(first, &error) : openDxgiSource(first, &error);
+            source = options.openSource ? options.openSource(first, &error) : openDefaultSource(first, &error);
             if (source) {
                 applied = first;
                 return apply(first, false);

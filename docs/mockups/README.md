@@ -1,6 +1,6 @@
 # UI 效果图（docs/mockups）
 
-当前参考：Windows 电脑端见 [v3/](v3/)，Windows 显示端的配对与设置见 [v5/](v5/)，Android 见 [android/](android/)。早期 A/B/C 方案归档在 [archive/](archive/)，[v4/](v4/) 为后续视觉探索。仓库保留原型源文件和单张预览；本地导出的 ZIP 放在 `dist/mockups/`，不纳入版本控制。
+当前参考：Windows 电脑端见 [v3/](v3/)，macOS 电脑端用「02 星轨」，见 [v4/macos-host.md](v4/macos-host.md)，Windows 显示端的配对与设置见 [v5/](v5/)，Android 见 [android/](android/)。早期 A/B/C 方案归档在 [archive/](archive/)，[v4/](v4/) 为后续视觉探索。仓库保留原型源文件和单张预览；本地导出的 ZIP 放在 `dist/mockups/`，不纳入版本控制。
 
 三种风格的 Host / Display 客户端效果图，均适配 Windows Fluent 视觉语言，简约、带科技感。每张图包含 4 个界面：
 
@@ -67,7 +67,7 @@
 
 ## 程序 Logo 与图标（0.2.3 起，「星轨」）
 
-- 用户选定 [v4/identity/cosmos/](v4/identity/cosmos/)；总览 [brand-preview.png](v4/identity/cosmos/brand-preview.png)，标题栏与任务栏的用法 [desktop-preview.png](v4/identity/cosmos/desktop-preview.png)。界面本身仍以 C v3 为准，「星轨」界面尚未开始替换。
+- 用户选定 [v4/identity/cosmos/](v4/identity/cosmos/)；总览 [brand-preview.png](v4/identity/cosmos/brand-preview.png)，标题栏与任务栏的用法 [desktop-preview.png](v4/identity/cosmos/desktop-preview.png)。Windows 界面仍以 C v3 为准；macOS 电脑端改用「星轨」界面（2026-12-23）。
 - 程序文件、任务栏、窗口图标：电脑端用 `computer.ico`，显示端用 `display.ico`，组件安装程序用 `app.ico`。
 - 标题栏 Logo：20×20，与各自的程序图标相同，取代蓝底「屏」字。「关于」页的大 Logo 用 `computer.ico`。
 

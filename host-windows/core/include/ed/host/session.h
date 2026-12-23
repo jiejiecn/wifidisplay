@@ -21,6 +21,7 @@
 #include "ed/crypto/handshake.h"
 #include "ed/host/encoder.h"
 #include "ed/host/frame_source.h"
+#include "ed/host/platform_types.h"
 #include "ed/net/endpoint.h"
 #include "ed/proto/control_messages.h"
 

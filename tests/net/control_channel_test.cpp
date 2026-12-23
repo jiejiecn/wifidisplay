@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "ed/net/control_channel.h"
 
+#ifdef _WIN32
 #include <winsock2.h>
+#else
+#include "winsock.h"  // net-macos
+#endif
 
 #include <gtest/gtest.h>
 

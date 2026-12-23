@@ -3,6 +3,8 @@
 # (docs/02-architecture.md section 3.2). Windows 7 SP1 compatible.
 add_library(ed_net STATIC
   src/mdns.cpp
+  src/mdns_socket_win.cpp
+  src/address_rank.cpp
   src/clock.cpp
   src/endpoint.cpp
   src/winsock.cpp

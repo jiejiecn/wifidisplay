@@ -2,12 +2,11 @@
 // GPUs and desktop outputs of this machine (docs/02-architecture.md sections 3.1 and 3.2).
 #pragma once
 
-#include <windows.h>
-
 #include <string>
 #include <vector>
 
 #include "ed/codec/codec_options.h"
+#include "ed/host/platform_types.h"
 
 namespace ed::host {
 

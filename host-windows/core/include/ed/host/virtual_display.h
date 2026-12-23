@@ -5,14 +5,14 @@
 // physical pixels.
 #pragma once
 
-#include <windows.h>
-
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "ed/host/platform_types.h"
 
 namespace ed::host {
 
@@ -62,6 +62,14 @@ struct VirtualDisplayOptions {
     std::function<void(int slot, POINT position)> positionChanged;
 };
 
+#ifdef _WIN32
 std::unique_ptr<IVirtualDisplayBackend> createVddBackend(VirtualDisplayOptions options = {});
+#else
+std::unique_ptr<IVirtualDisplayBackend> createCgVirtualBackend(VirtualDisplayOptions options = {});
+// The program is ending and the main thread is about to block: a change in progress stops waiting and fails,
+// and no new one starts. Called on the main thread it runs the run loop until the change has returned, which
+// needs it. For every backend, not to be undone.
+void endVirtualDisplayWaits();
+#endif
 
 } // namespace ed::host

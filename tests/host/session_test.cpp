@@ -3,11 +3,17 @@
 // the desktop is captured.
 #include <gtest/gtest.h>
 
+#ifdef _WIN32
 #include <windows.h>
 
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <timeapi.h>
+#else
+#include <CoreVideo/CoreVideo.h>
+#include <sys/event.h>
+#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -31,7 +37,9 @@ namespace {
 
 using namespace std::chrono_literals;
 using ed::codec::EncoderKind;
+#ifdef _WIN32
 using ed::host::ComPtr;
+#endif
 using ed::host::HostSession;
 using ed::host::SessionError;
 using ed::host::SessionState;
@@ -49,6 +57,7 @@ const crypto::Identity& displayKey() {
 }
 
 // ---------------------------------------------------------------- synthetic source and fallback encoder
+#ifdef _WIN32
 ComPtr<ID3D11Device> makeDevice() {
     ComPtr<ID3D11Device> device;
     const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
@@ -109,16 +118,89 @@ private:
     std::uint32_t frame_ = 0;
 };
 
+#else
+// The few Windows calls of this file.
+using DWORD = unsigned;
+// As precise as Windows after timeBeginPeriod(1): the system defers ordinary timers by several milliseconds.
+void Sleep(DWORD milliseconds) {
+    const int queue = kqueue();
+    struct kevent timer, fired;
+    EV_SET(&timer, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_USECONDS | NOTE_CRITICAL, milliseconds * 1000, nullptr);
+    if (milliseconds) kevent(queue, &timer, 1, &fired, 1, nullptr);
+    close(queue);
+}
+void timeBeginPeriod(unsigned) {}
+void timeEndPeriod(unsigned) {}
+
+// A 640x360 noise picture (NV12, as the screen capture delivers) that changes 60 times a second.
+class SyntheticSource final : public ed::host::IFrameSource {
+public:
+    static constexpr int kWidth = 640, kHeight = 360;
+    bool start(const ed::host::OutputInfo&, std::string* err) override {
+        const void* key = kCVPixelBufferIOSurfacePropertiesKey;
+        CFDictionaryRef surface = CFDictionaryCreate(nullptr, nullptr, nullptr, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                     &kCFTypeDictionaryValueCallBacks);
+        const void* value = surface;
+        CFDictionaryRef attributes = CFDictionaryCreate(nullptr, &key, &value, 1, &kCFTypeDictionaryKeyCallBacks,
+                                                        &kCFTypeDictionaryValueCallBacks);
+        CVPixelBufferRef buffer = nullptr;
+        const CVReturn created = CVPixelBufferCreate(
+            nullptr, kWidth, kHeight, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &buffer);
+        CFRelease(attributes);
+        CFRelease(surface);
+        if (created != kCVReturnSuccess) {
+            if (err) *err = "no pixel buffer";
+            return false;
+        }
+        texture_ = ed::host::FrameTexture(buffer);
+        CVPixelBufferRelease(buffer);
+        return true;
+    }
+    std::optional<ed::host::CapturedFrame> acquire(int timeoutMs) override {
+        const std::uint64_t now = ed::host::qpcNowUs();
+        if (now < next_) {
+            if (next_ - now > static_cast<std::uint64_t>(timeoutMs) * 1000) {
+                Sleep(static_cast<DWORD>(timeoutMs));
+                return ed::host::CapturedFrame{texture_, ed::host::qpcNowUs(), false};
+            }
+            Sleep(static_cast<DWORD>((next_ - now + 999) / 1000));
+        }
+        next_ = ed::host::qpcNowUs() + 16'000;
+        std::uint32_t x = ++frame_ * 2654435761u;
+        CVPixelBufferLockBaseAddress(texture_.get(), 0);
+        for (std::size_t plane = 0; plane < 2; ++plane) {
+            auto* row = static_cast<std::uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(texture_.get(), plane));
+            const std::size_t stride = CVPixelBufferGetBytesPerRowOfPlane(texture_.get(), plane);
+            const std::size_t rows = CVPixelBufferGetHeightOfPlane(texture_.get(), plane);
+            for (std::size_t y = 0; y < rows; ++y, row += stride)
+                for (std::size_t i = 0; i < kWidth; ++i) {
+                    if (i % 8 == 0) x = x * 1664525u + 1013904223u;
+                    row[i] = static_cast<std::uint8_t>(x >> 8);  // runs of 8 equal bytes, as on Windows
+                }
+        }
+        CVPixelBufferUnlockBaseAddress(texture_.get(), 0);
+        return ed::host::CapturedFrame{texture_, ed::host::qpcNowUs(), true};
+    }
+    ed::host::FrameDevice* device() override { return nullptr; }
+
+private:
+    ed::host::FrameTexture texture_;
+    std::uint64_t next_ = 0;
+    std::uint32_t frame_ = 0;
+};
+
+#endif
+
 std::unique_ptr<ed::host::IFrameSource> openSynthetic(const ed::host::StreamSettings&, std::string* err) {
     auto source = std::make_unique<SyntheticSource>();
     if (!source->start({}, err)) return nullptr;
     return source;
 }
 
-// For machines whose D3D11 device cannot convert to NV12 (a CI runner without a GPU): Annex-B shaped bytes.
+// For machines without a usable H.264 encoder (a CI runner without a GPU, on Windows): Annex-B shaped bytes.
 class FakeEncoder : public ed::host::IEncoder {
 public:
-    bool configure(ID3D11Device*, const ed::host::EncodeConfig& config, std::string*) override {
+    bool configure(ed::host::FrameDevice*, const ed::host::EncodeConfig& config, std::string*) override {
         config_ = config;
         kbps_ = config.kbps;
         idr_ = true;
@@ -153,6 +235,7 @@ private:
     std::atomic<bool> idr_{true};
 };
 
+#ifdef _WIN32
 bool realEncoderWorks() {
     static const bool works = [] {
         const auto device = makeDevice();
@@ -165,6 +248,18 @@ bool realEncoderWorks() {
     }();
     return works;
 }
+#else
+bool realEncoderWorks() {
+    static const bool works = [] {
+        auto encoder = ed::host::createVideoToolboxEncoder();
+        std::string error;
+        const bool ok = encoder->configure(nullptr, {EncoderKind::Software, {}, 640, 360, 30, 2000}, &error);
+        if (!ok) std::printf("software encoder unavailable (%s): using a fake encoder\n", error.c_str());
+        return ok;
+    }();
+    return works;
+}
+#endif
 
 // ---------------------------------------------------------------- NAL helpers
 std::vector<std::vector<std::uint8_t>> nals(const std::vector<std::uint8_t>& data) {
@@ -213,7 +308,9 @@ public:
         bool locked = false;
     };
 
-    explicit FakeDisplay(Behaviour behaviour = {}) : behaviour_(behaviour), gate_(behaviour) {
+    // Not a default argument: clang cannot use Behaviour's member initialisers there.
+    FakeDisplay() : FakeDisplay(Behaviour{}) {}
+    explicit FakeDisplay(Behaviour behaviour) : behaviour_(behaviour), gate_(behaviour) {
         if (behaviour_.owner)
             owner_ = behaviour_.owner;
         else if (behaviour_.paired)
@@ -933,7 +1030,7 @@ TEST_F(Session, RetargetsAndReportsALostOutput) {
         std::shared_ptr<std::atomic<bool>> gone;
         bool start(const ed::host::OutputInfo& o, std::string* err) override { return inner.start(o, err); }
         std::optional<ed::host::CapturedFrame> acquire(int timeoutMs) override { return inner.acquire(timeoutMs); }
-        ID3D11Device* device() override { return inner.device(); }
+        ed::host::FrameDevice* device() override { return inner.device(); }
         bool lost() const override { return *gone; }
     };
     auto gone = std::make_shared<std::atomic<bool>>(false);

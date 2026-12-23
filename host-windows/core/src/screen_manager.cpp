@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // ScreenManager: see ed/host/screen_manager.h.
-#include <windows.h>
-
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -86,7 +84,9 @@ struct ScreenManager::Worker {
         ready.notify_one();
     }
     void run() {
+#ifdef _WIN32
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+#endif
         for (;;) {
             std::function<void()> task;
             {

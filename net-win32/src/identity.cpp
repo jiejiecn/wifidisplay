@@ -79,8 +79,19 @@ std::optional<DeviceIdentity> loadOrCreateIdentity(const fs::path& dir, std::str
         if (!id || !key) return fail("no randomness available");
         const auto blob = protectSecret(key->seed());
         if (!blob) return fail("cannot protect the identity key");
+#ifndef _WIN32
+        // There protectSecret() does not encrypt: the permissions keep the key private (ADR-008). The
+        // directory is closed before the file is written.
+        fs::create_directories(dir, ec);
+        fs::permissions(dir, fs::perms::owner_all, ec);
+        if (ec) return fail("cannot restrict the identity directory");
+#endif
         if (!util::saveJson(path, {{"id", *id}, {"key", detail::base64Encode(*blob)}}))
             return fail("cannot write the identity file");
+#ifndef _WIN32
+        fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write, ec);
+        if (ec) return fail("cannot restrict the identity file");
+#endif
         return DeviceIdentity{*id, *key};
     } catch (...) {
         return fail("cannot load the identity");

@@ -2,7 +2,11 @@
 // DPAPI, identity.json and the trust list.
 #include <gtest/gtest.h>
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -73,7 +77,14 @@ TEST(Identity, CreatedOnceThenLoaded) {
     // The seed is not in the file in the clear.
     const auto json = ed::util::loadJson(dir.path / "sub" / "identity.json");
     ASSERT_TRUE(json);
+#ifdef _WIN32
     EXPECT_GT((*json)["key"].get<std::string>().size(), 100u);
+#else
+    // Not encrypted on macOS (ADR-008): only this user may read it.
+    EXPECT_EQ(fs::status(dir.path / "sub").permissions(), fs::perms::owner_all);
+    EXPECT_EQ(fs::status(dir.path / "sub" / "identity.json").permissions(),
+              fs::perms::owner_read | fs::perms::owner_write);
+#endif
     EXPECT_FALSE(json->contains("name"));
 }
 
@@ -93,13 +104,22 @@ TEST(Identity, UnreadableFileIsLeftAlone) {
     TempDir dir;
     ASSERT_TRUE(loadOrCreateIdentity(dir.path));
     const auto file = dir.path / "identity.json";
+#ifdef _WIN32
     const HANDLE lock =
         CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     ASSERT_NE(lock, INVALID_HANDLE_VALUE);
+#else
+    if (geteuid() == 0) GTEST_SKIP() << "root reads any file";
+    fs::permissions(file, fs::perms::none);
+#endif
     std::string error;
     EXPECT_FALSE(loadOrCreateIdentity(dir.path, &error));
     EXPECT_FALSE(error.empty());
+#ifdef _WIN32
     CloseHandle(lock);
+#else
+    fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write);
+#endif
     EXPECT_FALSE(fs::exists(dir.path / "identity.json.bad"));
 }
 

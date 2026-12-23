@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// System random numbers (CNG, Windows 7 SP1 compatible).
+// System random numbers (CNG, Windows 7 SP1 compatible; arc4random on macOS).
 #pragma once
 
 #include <cstdint>

@@ -264,6 +264,36 @@ struct IVirtualDisplayBackend {
 | 显示端 · 网络异常与提示 | 没有网络：胶囊「未联网」、状态「没有网络」；无法接收连接：胶囊和状态为「无法连接」「无法接收连接」；两种情况都不显示配对码和地址。多个地址时其余列在「连不上时再试：」后；上一次连接结束的原因用警告色显示在中间卡片里（已连接时不显示） |
 | 显示端 · 设置 | 效果图 v5/04。「设置」打开窗口内模态对话框，分「画面」（全屏显示、垂直同步、显示调试信息、使用显卡、解码器）和「启动与连接」（开机自动启动、自动连接、设备名称），修改后立即生效，底部为版本号和「完成」。「垂直同步」默认打开，「开机自动启动」默认关闭，「自动连接」默认打开。设备名称就地编辑：Enter 或失去焦点保存、Esc 取消、空名不保存、最多 24 字。只能用「完成」、✕、Esc 关闭（编辑名称时 Esc 只取消编辑，下拉列表打开时只关列表）；对话框打开时标题栏的最小化和关闭照常可用；新的会话开始时自动关闭 |
 
+### 3.4 macOS 电脑端
+
+依据 ADR-008。§3.1、§3.3 的规则同样适用，下面只列差异。
+
+**目录与共用方式**
+
+| 目录 | 内容 |
+|---|---|
+| `net-macos/` | `ed_net` 的 macOS 实现；头文件用 `net-win32/include`，`endpoint`、`base64`、`identity`、`trust_store`、`control_channel`、`udp_socket`、`mdns` 编译 `net-win32/src` 的同一份 |
+| `host-macos/core/` | 虚拟屏、抓屏、编码、显示器与显卡枚举；同时编译 `host-windows/core/src` 的 `session.cpp`、`screen_manager.cpp` |
+| `host-macos/app/` | AppKit 界面、菜单栏图标、命令行；同时编译 `host-windows/src/live_host_view_model.cpp` |
+
+- 共用源码不直接包含 `windows.h`，改为包含 `ed/host/platform_types.h`：Windows 上就是原来的类型，macOS 上定义同名的 `LUID`、`POINT`、`RECT`、`LONG`。画面类型为 `FrameTexture`、`FrameDevice`：Windows 上是 `ComPtr<ID3D11Texture2D>` 和 `ID3D11Device`，macOS 上是持有 `CVPixelBufferRef` 的智能指针和不透明类型。
+- 改动共用源码时，Windows 分支的语句保持原样；每次改动都要能通过 Windows 目标的语法检查，并由 Windows CI 确认。
+
+**平台规则**
+
+- `deviceName` 为十进制的 `CGDirectDisplayID`；坐标为全局显示坐标（点），虚拟屏不用 HiDPI，1 点 = 1 像素。
+- 每个屏位的虚拟屏使用固定的厂商、产品和序列号，便于 macOS 记住布局。
+- `add` / `remove` / `setMode` 之后 5 s 内监听显示器重配置，实体屏的模式、位置或主屏与操作前不同则还原；还原只持续到本次登录（`kCGConfigureForSession`），不写入永久设置。用户在这之后自己改的设置不干预。
+- 退出程序时（`removeAll` 与析构）一次释放全部虚拟屏，不等待它们消失，也不再还原实体屏：此时主线程在等本线程结束，本进程看不到显示器变化；移除虚拟屏后 macOS 自行恢复实体屏原来的组合。退出时尚未完成的加屏或改模式放弃等待。运行中断开单块屏仍按上一条看护。
+- 时钟统一用 `CLOCK_UPTIME_RAW`（与 ScreenCaptureKit 时间戳同一时基）。
+- 编码器列表只有「自动」「系统硬件编码」（`mft`）「软件编码」；显卡只列系统默认的一块，名称取自 Metal。
+- 没有「扩展屏组件」需要安装：该位置的提示卡改用于屏幕录制权限。「还差一步：允许录制屏幕」「允许后，才能把画面送到屏幕上」+「打开系统设置」；已在系统设置中允许但程序尚未重启时提示重启。私有 API 不可用时为「这个系统版本不支持扩展屏」「连接的屏幕会显示主屏画面」，没有按钮。
+- 数据目录 `~/Library/Application Support/ExtendedDisplay`（0700，文件 0600），`ED_DATA_DIR` 可改。
+- 开机自动启动用 `SMAppService.mainApp`。
+- 推流时用 `IOPMAssertion` 阻止系统休眠。
+
+**界面**：采用「02 星轨」（2026-12-23 用户选定），以 `docs/mockups/v4/macos-host.md` 为准，不再沿用 v3；窗口固定 896×560；字体（苹方 / SF）、下拉菜单和右键菜单用 macOS 原生样式。「系统栏」改称「菜单栏」：点关闭按钮隐藏窗口，程序继续运行；从菜单栏图标的「打开主界面」或 Dock 图标唤出，「退出」或 ⌘Q 真正退出。文案中的「Windows」按系统改为「macOS」，「显示设置」改为「系统设置 › 显示器」。
+
 ## 4. 关键兼容性方案
 
 | 场景 | 方案 |

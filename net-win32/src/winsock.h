@@ -2,8 +2,13 @@
 // Internal Winsock helpers of ed_net.
 #pragma once
 
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#else
+// By path: a plain "winsock.h" would find this file again.
+#include "../../net-macos/src/winsock.h"
+#endif
 
 #include <atomic>
 #include <cstdint>
