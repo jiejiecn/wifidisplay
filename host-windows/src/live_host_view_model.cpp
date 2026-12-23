@@ -20,6 +20,27 @@ using nlohmann::json;
 
 constexpr const wchar_t* kTooMany = L"最多同时连接 2 台屏幕";
 
+std::string utf8(const std::wstring& text) {
+  const int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+  std::string out(static_cast<size_t>(n), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), n, nullptr, nullptr);
+  return out;
+}
+
+std::wstring wide(const std::string& text) {
+  const int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(static_cast<size_t>(n), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), n);
+  return out;
+}
+
+std::wstring hostName() {
+  wchar_t name[256];
+  DWORD size = 256;
+  if (!GetComputerNameExW(ComputerNamePhysicalDnsHostname, name, &size)) return L"PC";
+  return std::wstring(name, size);
+}
+
 std::wstring addressText(const net::Endpoint& e) {
   net::Endpoint shown = e;
   if (shown.port == net::kDefaultControlPort) shown.port = 0;
@@ -55,7 +76,7 @@ std::wstring whenText(std::int64_t then) {
   return std::to_wstring(a.tm_mon + 1) + L" 月 " + std::to_wstring(a.tm_mday) + L" 日";
 }
 
-// For a screen's card and the 连接 page.
+// For a screen's row and the 添加屏幕 page.
 std::wstring errorText(SessionError error, bool wasStreaming) {
   switch (error) {
     case SessionError::None:
@@ -68,12 +89,7 @@ std::wstring errorText(SessionError error, bool wasStreaming) {
       break;
     case SessionError::PeerClosed: return L"显示端结束了连接";
     case SessionError::CaptureFailed: return L"无法获取这台电脑的画面";
-    case SessionError::EncoderFailed:
-#ifdef _WIN32
-      return L"这台电脑无法处理画面，请在“更多设置”里换一个编码器";
-#else
-      return L"无法处理画面，请在“画面设置”里换一个编码器";
-#endif
+    case SessionError::EncoderFailed: return L"这台电脑无法处理画面，请在这台屏幕的设置里换一个编码器";
     case SessionError::NetworkFailed: return L"网络出错，无法发送画面";
     case SessionError::NotPaired:
     case SessionError::KeyChanged: return L"需要重新配对，请点“配对”";
@@ -123,7 +139,7 @@ LiveHostViewModel::LiveHostViewModel(Options options) : options_(std::move(optio
   ScreenManagerOptions o;
   o.dataDir = options_.dataDir;
   o.appVersion = utf8(appVersion());
-  o.self.name = computerName();
+  o.self.name = utf8(hostName());
   std::string error;
   if (auto identity = net::loadOrCreateIdentity(options_.dataDir, &error)) {
     o.self.id = identity->deviceId;
@@ -215,6 +231,8 @@ void LiveHostViewModel::onTimer() {
   manager_->tick();
   platformTick();
 }
+
+std::wstring LiveHostViewModel::computerName() const { return hostName(); }
 
 // ---------------------------------------------------------------- screens
 std::vector<ScreenInfo> LiveHostViewModel::screens() const {
@@ -337,7 +355,7 @@ QuickConnect LiveHostViewModel::connectOnline(const std::wstring& id) {
   for (const OnlineScreen& s : manager_->online()) {
     if (wide(s.peerId) != id || s.state != LinkState::Disconnected) continue;
     if (s.screenId) {
-      connect(s.screenId);  // may open the code dialog or leave a notice on the card
+      connect(s.screenId);  // may open the code dialog or leave a notice on the row
       const auto now = manager_->screen(s.screenId);
       if (now && now->state == LinkState::Connecting) {
         quick_.push_back({s.screenId, 0, true, wide(s.name)});
@@ -345,7 +363,7 @@ QuickConnect LiveHostViewModel::connectOnline(const std::wstring& id) {
       }
       return QuickConnect::ShowScreens;
     }
-    // Trusted but removed from the list: as the 连接 page's button.
+    // Trusted but removed from the list: as the button of 添加屏幕.
     nearbyMessage_.clear();
     for (const NearbyDevice& d : manager_->nearby()) {
       if (d.peerId != s.peerId) continue;
@@ -590,12 +608,6 @@ void LiveHostViewModel::onManagerChanged() {
   changed();
 }
 
-bool LiveHostViewModel::searching() const {
-  if (!manager_) return false;
-  const auto list = manager_->screens();
-  return std::any_of(list.begin(), list.end(), [](const Screen& s) { return s.state == LinkState::Reconnecting; });
-}
-
 void LiveHostViewModel::setConnectPageVisible(bool visible) {
   if (!visible) nearbyMessage_.clear();
   if (manager_) manager_->setPageBrowsing(visible);
@@ -625,7 +637,7 @@ std::vector<MonitorBox> LiveHostViewModel::monitors() const {
     for (std::size_t i = 0; i < screens.size(); ++i) {
       if (m.virtualSlot < 0 || screens[i].output != m.deviceName) continue;
       b.name = wide(screens[i].name);
-      b.kind = i % 2 == 0 ? MonitorBox::Kind::Virtual1 : MonitorBox::Kind::Virtual2;  // as its card
+      b.kind = i % 2 == 0 ? MonitorBox::Kind::Virtual1 : MonitorBox::Kind::Virtual2;  // by its place in the list
     }
     boxes.push_back(std::move(b));
   }

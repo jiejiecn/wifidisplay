@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Icons drawn as Direct2D geometry, replicating the 24x24 SVG icons of the v2 mockup (stroke style).
+// Icons drawn as Direct2D geometry, replicating the 24x24 SVG icons of the mockups (stroke style).
 #pragma once
 #include "ed/ui/canvas.h"
 
@@ -7,6 +7,8 @@ namespace ed::ui {
 
 enum class Icon {
   Monitor,      // screen on stand
+  Tv,           // wide screen on a stand (this display)
+  Refresh,      // two arrows in a circle
   Arrange,      // two monitors side by side
   Wifi,         // connect
   Info,         // circle with i
@@ -24,6 +26,10 @@ enum class Icon {
   Sliders,      // two sliders (settings)
   Laptop,       // notebook computer
   Close,        // cross
+  Plus,         // add
+  Back,         // chevron to the left
+  Resolution,   // screen with two corners
+  Lock,         // padlock
 };
 
 // Draw `icon` into the square starting at `topLeft` with edge length `size` (SVG viewBox 24 scaled).

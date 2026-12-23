@@ -48,15 +48,15 @@ class DropdownPopup : public Widget {
   Widget* hitTest(Point p, bool) override { return bounds.contains(p) ? this : nullptr; }
 
   void paintSelf(Canvas& c) override {
-    c.shadow(list_, 8, 6, 18, Color::rgb(0x101828, 0.14f));
-    c.fillRRect(list_, 8, theme::surface);
-    c.strokeRRect(list_, 8, theme::border2);
+    c.shadow(list_, 8, 6, 18, theme::popupShadow);
+    c.fillRRect(list_, 8, theme::popupFill);
+    c.strokeRRect(list_, 8, theme::popupLine);
     for (size_t i = 0; i < src_->items.size(); ++i) {
       Rect r = itemRect(static_cast<int>(i));
       bool sel = static_cast<int>(i) == src_->selected;
-      if (static_cast<int>(i) == hoverIdx_) c.fillRRect(r, 5, theme::accentSoft);
+      if (static_cast<int>(i) == hoverIdx_) c.fillRRect(r, 5, theme::popupHover);
       if (sel) c.fillRRect(Rect{r.x, r.y + 9, 3, r.h - 18}, 1.5f, theme::accent);
-      TextStyle st = ts(13, sel ? theme::accent2 : Color::rgb(0x1e232a), sel);
+      TextStyle st = ts(13, sel ? theme::popupSelectedText : theme::fieldText, sel);
       st.ellipsis = src_->ellipsis;
       c.text(src_->items[i], r.inset(0, 0, 8, 0).inset(12, 0, 0, 0), st);
     }
@@ -99,93 +99,54 @@ std::wstring formatNumber(float v) {
 
 }  // namespace
 
-// --------------------------------------------------------------------- Card
-void Card::paintSelf(Canvas& c) {
-  if (shadowOn) {
-    c.shadow(bounds, radius, 1, 2, Color::rgb(0x101828, 0.04f));
-    c.shadow(bounds, radius, 6, 18, Color::rgb(0x101828, 0.04f));
-  }
-  c.fillRRect(bounds, radius, fill);
-  c.strokeRRect(bounds, radius, theme::border);
-}
-
-void Card::paintChildren(Canvas& c) {
-  if (clipChildren) c.pushClipRRect(bounds, radius);
-  Widget::paintChildren(c);
-  if (clipChildren) c.popClip();
-}
-
 // ------------------------------------------------------------------- Button
-namespace {
-constexpr float kButtonIcon = 15.0f, kButtonIconGap = 7.0f;
-}  // namespace
-
 float Button::preferredWidth() const {
   TextStyle st = ts(textSize(), theme::text, kind == ButtonKind::Primary);
-  const float pad = paddingX > 0 ? paddingX : small_ ? 11.0f : 13.0f;
-  return std::ceil(measureText(text, st).w) + 2.0f * pad + 2.0f + (icon ? kButtonIcon + kButtonIconGap : 0.0f);
+  const float pad = paddingX > 0 ? paddingX : 13.0f;
+  return std::ceil(measureText(text, st).w) + 2.0f * (pad + outline) + (icon ? iconSize + iconGap : 0.0f);
 }
 
 const wchar_t* Button::cursor() const { return handCursor(); }
 
 void Button::paintSelf(Canvas& c) {
   bool hov = hovered(), pr = pressed();
-  Color bg = theme::surface, border = theme::border2, fg = Color::rgb(0x22272e);
+  Color bg = theme::buttonFill, border = theme::buttonLine, fg = theme::buttonText;
   float alpha = enabled ? 1.0f : 0.5f;
   switch (kind) {
     case ButtonKind::Default:
-      c.shadow(bounds, 6, 1, 2, Color::rgb(0x000000, 0.04f));
-      bg = pr ? Color::rgb(0xe9edf2) : hov ? Color::rgb(0xf5f7fa) : theme::surface;
-      border = hov ? Color::rgb(0x000000, 0.2f) : theme::border2;
+      bg = pr ? theme::buttonPressed : hov ? theme::buttonHover : theme::buttonFill;
+      border = hov ? theme::buttonLineHover : theme::buttonLine;
       break;
     case ButtonKind::Primary:
-      c.shadow(bounds, 6, 2, 6, theme::accent.withAlpha(0.25f));
-      bg = pr ? Color::rgb(0x0c4f8a) : hov ? theme::accent2 : theme::accent;
+      bg = pr ? theme::primaryPressed : hov ? theme::accent2 : theme::accent;
       border = bg;
-      fg = theme::white;
+      fg = theme::primaryText;
       break;
     case ButtonKind::Ghost:
-      bg = pr ? Color::rgb(0xd5e6f6) : hov ? theme::accentSoft : Color::rgb(0xffffff, 0.0f);
-      border = Color::rgb(0xffffff, 0.0f);
-      fg = theme::accent;
+      bg = pr ? theme::ghostPressed : hov ? theme::ghostHover : theme::ghostHover.withAlpha(0.0f);
+      border = theme::ghostHover.withAlpha(0.0f);
+      fg = theme::ghostText;
       break;
     case ButtonKind::Danger:
-      bg = pr ? Color::rgb(0xfbe3e0) : hov ? Color::rgb(0xfdf3f2) : theme::surface;
-      border = theme::danger.withAlpha(0.25f);
+      bg = pr ? theme::dangerPressed : hov ? theme::dangerHover : theme::dangerFill;
+      border = theme::dangerLine;
       fg = theme::danger;
       break;
   }
-  c.fillRRect(bounds, theme::controlRadius, bg.scaledAlpha(alpha));
-  if (border.a > 0.0f) c.strokeRRect(bounds, theme::controlRadius, border.scaledAlpha(alpha));
-  TextStyle st = ts(textSize(), fg.scaledAlpha(alpha), kind == ButtonKind::Primary);
+  if (line) border = *line;
+  c.fillRRect(bounds, theme::buttonRadius, bg.scaledAlpha(alpha));
+  if (border.a > 0.0f) c.strokeRRect(bounds, theme::buttonRadius, border.scaledAlpha(alpha));
+  TextStyle st = ts(textSize(), color.value_or(fg).scaledAlpha(alpha), kind == ButtonKind::Primary);
   if (!icon) {
     st.h = HAlign::Center;
     c.text(text, bounds, st);
     return;
   }
   const float tw = std::ceil(measureText(text, st).w);
-  const float x = std::round(bounds.cx() - (kButtonIcon + kButtonIconGap + tw) * 0.5f);
-  drawIcon(c, *icon, {x, bounds.cy() - kButtonIcon * 0.5f}, kButtonIcon, st.color);
-  c.text(text, Rect{x + kButtonIcon + kButtonIconGap, bounds.y, tw + 2, bounds.h}, st);
-}
-
-// ----------------------------------------------------------------- TextLink
-float TextLink::preferredWidth() const {
-  TextStyle st = ts(size, theme::accent, bold);
-  return std::ceil(measureText(text, st).w) + (chevron ? 14.0f : 0.0f);
-}
-
-const wchar_t* TextLink::cursor() const { return handCursor(); }
-
-void TextLink::paintSelf(Canvas& c) {
-  TextStyle st = ts(size, hovered() ? theme::accent2 : theme::accent, bold);
-  c.text(text, bounds, st);
-  float tw = std::ceil(measureText(text, st).w);
-  if (hovered()) {
-    float y = std::round(bounds.cy() + size * 0.62f) + 0.5f;
-    c.line({bounds.x, y}, {bounds.x + tw, y}, st.color, 1.0f);
-  }
-  if (chevron) drawChevron(c, {bounds.x + tw + 8.0f, bounds.cy() + 0.5f}, chevronDown, st.color, 3.6f, 1.4f);
+  const float total = iconSize + (text.empty() ? 0.0f : iconGap + tw);
+  const float x = std::round(bounds.cx() - total * 0.5f);
+  drawIcon(c, *icon, {x, bounds.cy() - iconSize * 0.5f}, iconSize, st.color, iconStroke);
+  c.text(text, Rect{x + iconSize + iconGap, bounds.y, tw + 2, bounds.h}, st);
 }
 
 // ------------------------------------------------------------------- Toggle
@@ -201,28 +162,28 @@ void Toggle::paintSelf(Canvas& c) {
   Rect r{bounds.x, bounds.y, kWidth, kHeight};
   const float onX = r.x + kWidth - 17.0f, offX = r.x + 3.0f;  // left edge of the 14 px knob
   if (!enabled) {
-    c.fillRRect(r, 11, value ? theme::accent.withAlpha(0.35f) : Color::rgb(0xe6e9ee));
-    c.strokeRRect(r, 11, Color::rgb(0x000000, 0.08f));
-    c.fillEllipse({(value ? onX : offX) + 7.0f, r.y + 10.0f}, 7.0f, 7.0f, Color::rgb(0xf8f9fb));
+    c.fillRRect(r, 11, value ? theme::toggleOn.withAlpha(0.35f) : theme::toggleDisabledOff);
+    c.strokeRRect(r, 11, theme::toggleOffLine);
+    c.fillEllipse({(value ? onX : offX) + 7.0f, r.y + 10.0f}, 7.0f, 7.0f, theme::toggleDisabledKnob);
     return;
   }
   if (value) {
-    c.fillRRect(r, 11, hovered() ? theme::accent2 : theme::accent);
+    c.fillRRect(r, 11, hovered() ? theme::toggleOnHover : theme::toggleOn);
   } else {
-    c.fillRRect(r, 11, hovered() ? Color::rgb(0xbfc5ce) : Color::rgb(0xc9ced6));
-    c.strokeRRect(r, 11, Color::rgb(0x000000, 0.08f));
+    c.fillRRect(r, 11, hovered() ? theme::toggleOffHover : theme::toggleOff);
+    c.strokeRRect(r, 11, theme::toggleOffLine);
   }
   float kx = value ? onX : offX;
-  c.fillEllipse({kx + 7.0f, r.y + 10.0f + 0.5f}, 7.5f, 7.5f, Color::rgb(0x000000, 0.10f));
-  c.fillEllipse({kx + 7.0f, r.y + 10.0f}, 7.0f, 7.0f, theme::white);
+  c.fillEllipse({kx + 7.0f, r.y + 10.0f}, 7.0f, 7.0f, value ? theme::toggleKnobOn : theme::toggleKnobOff);
 }
 
 // ------------------------------------------------------------------- Slider
 const wchar_t* Slider::cursor() const { return handCursor(); }
 
 namespace {
-constexpr float kCaptionGap = 9.0f;
-float captionWidth(const std::wstring& t) { return t.empty() ? 0.0f : std::ceil(measureText(t, ts(11, theme::dim)).w); }
+constexpr Color kCaption = Color::rgb(0x8793ab);
+constexpr float kCaptionGap = 10.0f;
+float captionWidth(const std::wstring& t) { return t.empty() ? 0.0f : std::ceil(measureText(t, ts(11, kCaption)).w); }
 }  // namespace
 
 Rect Slider::track() const {
@@ -245,32 +206,29 @@ void Slider::setValue(float v) {
 
 void Slider::dragTo(float x) {
   Rect t = track();
-  const float r = 8.0f;
-  float f = (x - (t.x + r)) / std::max(1.0f, t.w - 2 * r);
-  f = std::clamp(f, 0.0f, 1.0f);
+  const float f = std::clamp((x - t.x) / std::max(1.0f, t.w), 0.0f, 1.0f);
   setValue(minValue + f * (maxValue - minValue));
 }
 
 void Slider::paintSelf(Canvas& c) {
   Rect t = track();
-  const float r = 8.0f;
   float frac = (value - minValue) / (maxValue - minValue);
-  float cx = t.x + r + (t.w - 2 * r) * frac;
+  float cx = t.x + t.w * frac;
   float cy = t.y;
-  c.fillRRect(Rect{t.x, cy - 1.5f, t.w, 3.0f}, 1.5f, Color::rgb(0xcdd2d8));
-  c.fillRRect(Rect{t.x, cy - 1.5f, cx - t.x, 3.0f}, 1.5f, theme::accent);
-  c.fillEllipse({cx, cy + 0.5f}, 7.5f, 7.5f, Color::rgb(0x000000, 0.10f));
-  c.fillEllipse({cx, cy}, 7.0f, 7.0f, theme::accent);
+  c.fillRRect(Rect{t.x, cy - 2.0f, t.w, 4.0f}, 2.0f, Color::rgb(0xffffff, 0.14f));
+  c.fillRRect(Rect{t.x, cy - 2.0f, cx - t.x, 4.0f}, 2.0f, theme::accent);
+  c.fillEllipse({cx, cy}, 12.0f, 12.0f, theme::accent.withAlpha(0.14f));
+  c.fillEllipse({cx, cy}, 8.0f, 8.0f, theme::accent);
   if (hovered() || pressed()) c.fillEllipse({cx, cy}, 3.0f, 3.0f, theme::white);
 
-  TextStyle cs = ts(11, theme::dim);
+  TextStyle cs = ts(11, kCaption);
   c.text(captionLeft, Rect{bounds.x, bounds.y, captionWidth(captionLeft) + 2, bounds.h}, cs);
   const float rw = captionWidth(captionRight);
   c.text(captionRight, Rect{bounds.right() - rw, bounds.y, rw + 2, bounds.h}, cs);
 }
 
 // ----------------------------------------------------------------- Dropdown
-const wchar_t* Dropdown::cursor() const { return readOnly ? nullptr : handCursor(); }
+const wchar_t* Dropdown::cursor() const { return handCursor(); }
 
 void Dropdown::setSelected(int i, bool notify) {
   if (i < 0 || i >= static_cast<int>(items.size())) return;
@@ -281,80 +239,21 @@ void Dropdown::setSelected(int i, bool notify) {
 }
 
 void Dropdown::onClick() {
-  if (readOnly || items.empty()) return;
+  if (items.empty()) return;
   Window* w = window();
   if (w) w->pushOverlay(std::make_unique<DropdownPopup>(w, this, bounds));
 }
 
 void Dropdown::paintSelf(Canvas& c) {
-  Color bg = (dim || readOnly) ? theme::surface2 : theme::surface3;
-  if (compact) bg = theme::surface;
-  if (!enabled) bg = theme::surface2;
-  c.fillRRect(bounds, theme::controlRadius, bg);
-  Color border = (hovered() && !readOnly) ? Color::rgb(0x000000, 0.24f) : theme::border2;
-  c.strokeRRect(bounds, theme::controlRadius, border);
-  Color fg = (dim || readOnly) ? theme::muted : Color::rgb(0x1e232a);
+  c.fillRRect(bounds, theme::controlRadius, (dim || !enabled) ? theme::fieldDisabledFill : theme::fieldFill);
+  c.strokeRRect(bounds, theme::controlRadius, hovered() ? theme::fieldLineHover : theme::border2);
+  Color fg = dim ? theme::muted : theme::fieldText;
   if (!enabled) fg = theme::dim;
-  TextStyle st = ts(compact ? 12.0f : 12.5f, fg);
+  TextStyle st = ts(12.0f, fg);
   st.ellipsis = ellipsis;
   std::wstring label = (selected >= 0 && selected < static_cast<int>(items.size())) ? items[selected] : L"";
-  c.text(label, Rect{bounds.x + 10.0f, bounds.y, bounds.w - 10.0f - (readOnly ? 10.0f : 28.0f), bounds.h}, st);
-  if (!readOnly) drawChevron(c, {bounds.right() - 14.0f, bounds.cy() + 0.5f}, true,
-                             enabled ? Color::rgb(0x6b7480) : theme::dim, 3.6f, 1.4f);
-}
-
-// ---------------------------------------------------------------------- Tag
-float Tag::preferredWidth() const { return std::ceil(measureText(text, ts(10.5f, theme::muted)).w) + 14.0f + 2.0f; }
-
-void Tag::paintSelf(Canvas& c) {
-  c.fillRRect(bounds, 8.5f, theme::surface3);
-  c.strokeRRect(bounds, 8.5f, theme::border2);
-  TextStyle st = ts(10.5f, theme::muted);
-  st.h = HAlign::Center;
-  c.text(text, bounds, st);
-}
-
-// --------------------------------------------------------------------- Pill
-float Pill::preferredWidth() const { return std::ceil(measureText(text, ts(11.5f, theme::muted)).w) + 8 + 7 + 6 + 10 + 2; }
-
-void Pill::paintSelf(Canvas& c) {
-  bool ok = kind == PillKind::Ok;
-  Color bg = ok ? theme::okSoft : Color::rgb(0xf1f3f6);
-  Color bd = ok ? theme::okLine : theme::border;
-  Color fg = ok ? theme::ok : Color::rgb(0x5c6470);
-  Color dot = ok ? theme::dotGreen : Color::rgb(0x9aa2ad);
-  c.fillRRect(bounds, 11.0f, bg);
-  c.strokeRRect(bounds, 11.0f, bd);
-  c.fillEllipse({bounds.x + 1 + 8 + 3.5f, bounds.cy()}, 3.5f, 3.5f, dot);
-  c.text(text, Rect{bounds.x + 1 + 8 + 7 + 6, bounds.y, bounds.w, bounds.h}, ts(11.5f, fg));
-}
-
-// ------------------------------------------------------------------ NavItem
-const wchar_t* NavItem::cursor() const { return handCursor(); }
-
-void NavItem::paintSelf(Canvas& c) {
-  Color fg = active ? theme::accent2 : Color::rgb(0x3a424d);
-  if (active) {
-    c.fillRRect(bounds, 6, theme::accentSoft);
-    c.fillRRect(Rect{bounds.x, bounds.y + 8, 3, bounds.h - 16}, 2, theme::accent);
-  } else if (pressed()) {
-    c.fillRRect(bounds, 6, Color::rgb(0x000000, 0.07f));
-  } else if (hovered()) {
-    c.fillRRect(bounds, 6, Color::rgb(0x000000, 0.04f));
-  }
-  drawIcon(c, icon, {bounds.x + 9, bounds.cy() - 8.0f}, 16.0f, fg.scaledAlpha(0.75f));
-  c.text(text, Rect{bounds.x + 33, bounds.y, bounds.w - 33, bounds.h}, ts(13, fg, active));
-  if (badge > 0) {
-    std::wstring b = std::to_wstring(badge);
-    TextStyle bs = ts(11, theme::accent, false, true);
-    float tw = std::ceil(measureText(b, bs).w);
-    float w = tw + 14 + 2, h = 18;
-    Rect r{bounds.right() - 9 - w, bounds.cy() - h * 0.5f, w, h};
-    c.fillRRect(r, 9, theme::white);
-    c.strokeRRect(r, 9, theme::accentLine);
-    bs.h = HAlign::Center;
-    c.text(b, r, bs);
-  }
+  c.text(label, Rect{bounds.x + 10.0f, bounds.y, bounds.w - 38.0f, bounds.h}, st);
+  drawChevron(c, {bounds.right() - 14.0f, bounds.cy() + 0.5f}, true, enabled ? theme::chevron : theme::dim, 3.6f, 1.4f);
 }
 
 // ------------------------------------------------------------- ProgressRing
@@ -362,8 +261,8 @@ void ProgressRing::paintSelf(Canvas& c) {
   float size = std::min(bounds.w, bounds.h);
   float s = size / 36.0f;
   Point ctr{bounds.x + size * 0.5f, bounds.y + size * 0.5f};
-  float r = 15.0f * s, w = 2.5f * s;
-  c.strokeEllipse(ctr, r, r, Color::rgb(0xe4e9f0), w);
+  float r = 15.0f * s, w = stroke * s;
+  c.strokeEllipse(ctr, r, r, theme::ringTrack, w);
   float f = std::clamp(fraction, 0.0f, 1.0f);
   if (f >= 0.999f) {
     c.strokeEllipse(ctr, r, r, theme::accent, w);
@@ -386,21 +285,6 @@ void ProgressRing::paintSelf(Canvas& c) {
   }
 }
 
-// ---------------------------------------------------------------- CodeBoxes
-void CodeBoxes::paintSelf(Canvas& c) {
-  int n = static_cast<int>(digits.size());
-  for (int i = 0; i < n; ++i) {
-    Rect r{bounds.x + i * (boxW + gap) + (i >= 3 ? groupGap : 0.0f), bounds.y, boxW, boxH};
-    c.shadow(r, 11, 1, 2, Color::rgb(0x101828, 0.05f));
-    c.shadow(r, 11, 8, 18, Color::rgb(0x101828, 0.06f));
-    c.fillRRect(r, 11, theme::surface3);
-    c.strokeRRect(r, 11, theme::border2);
-    TextStyle st = ts(40, theme::textStrong, true, true);
-    st.h = HAlign::Center;
-    c.text(std::wstring(1, digits[static_cast<size_t>(i)]), r, st);
-  }
-}
-
 // ---------------------------------------------------------------- TextField
 struct TextField::Native {
   HWND edit = nullptr;
@@ -414,6 +298,11 @@ struct TextField::Native {
     auto* self = reinterpret_cast<Native*>(GetWindowLongPtrW(h, GWLP_USERDATA));
     if (!self || !self->original) return DefWindowProcW(h, m, w, l);
     if (m == WM_CHAR && w == VK_RETURN) return 0;
+    if (m == WM_CHAR && w == VK_ESCAPE) return 0;
+    if (m == WM_KEYDOWN && w == VK_ESCAPE && self->owner->onEscape) {
+      self->owner->onEscape();
+      return 0;
+    }
     if (m == WM_KEYDOWN && w == VK_RETURN) {
       if (self->owner->onSubmit) self->owner->onSubmit();
       return 0;
@@ -450,7 +339,14 @@ HWND TextField::nativeHandle() const { return native_->edit; }
 
 const wchar_t* TextField::cursor() const { return IDC_IBEAM; }
 
+// A field scrolled partly out of its page has its EDIT hidden: it is brought into view first.
 void TextField::onClick() {
+  for (Widget* p = parent(); p; p = p->parent())
+    if (auto* page = dynamic_cast<Page*>(p)) {
+      const float over = bounds.bottom() - page->bounds.bottom(), under = bounds.y - page->bounds.y;
+      if (over > 0 || under < 0) page->scrollTo(page->scrollY() + (over > 0 ? over : under));
+      break;
+    }
   if (native_->edit) SetFocus(native_->edit);
 }
 
@@ -498,12 +394,15 @@ void TextField::syncNative() {
 }
 
 void TextField::paintSelf(Canvas& c) {
-  c.fillRRect(bounds, theme::controlRadius, theme::surface);
-  c.strokeRRect(bounds, theme::controlRadius, hovered() ? Color::rgb(0x000000, 0.24f) : theme::border2);
-  if (!native_->edit) {
-    std::wstring t = text_.empty() ? placeholder : text_;
-    c.text(t, Rect{bounds.x + 11, bounds.y, bounds.w - 22, bounds.h},
-           ts(13, text_.empty() ? theme::dim : Color::rgb(0x1e232a)));
+  c.fillRRect(bounds, radius, theme::editFill);
+  c.strokeRRect(bounds, radius, hovered() ? theme::fieldLineHover : theme::border2);
+  // While there is no EDIT on top (under a dialog, partly scrolled out, offscreen) the field shows the text itself,
+  // where the EDIT would.
+  if (!native_->edit || !(GetWindowLongPtrW(native_->edit, GWL_STYLE) & WS_VISIBLE)) {
+    const std::wstring typed = text();
+    TextStyle st = ts(13, typed.empty() ? theme::dim : theme::fieldText);
+    st.ellipsis = true;
+    c.text(typed.empty() ? placeholder : typed, Rect{bounds.x + 11, bounds.cy() - 9, bounds.w - 22, 18}, st);
   }
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The display's main view and 设置 dialog. Windows are never shown; nothing touches disk or the registry.
+// The display's main view and 设置 dialog. Windows are not shown (one test shows its own off screen); nothing touches disk
+// or the registry.
 #include <gtest/gtest.h>
 
 #include <windows.h>
@@ -202,6 +203,53 @@ TEST_F(SettingsTest, DestroyingTheWindowWithAnOpenEditIsSafe) {
   EXPECT_EQ(win.hwnd(), nullptr);
 }
 
+// ------------------------------------------------------------------------------ look
+TEST_F(SettingsTest, TheWindowHasTheShortCaption) {
+  EXPECT_EQ(win.config().caption, L"无线扩展屏");
+  EXPECT_EQ(win.config().title, L"无线扩展屏 · 显示端 — " + vm.settings().deviceName);
+}
+
+TEST_F(SettingsTest, TheNameEditIsDark) {
+  const HWND e = edit(L"名称");
+  const HDC dc = GetDC(e);
+  const auto brush = reinterpret_cast<HBRUSH>(
+      SendMessageW(win.hwnd(), WM_CTLCOLOREDIT, reinterpret_cast<WPARAM>(dc), reinterpret_cast<LPARAM>(e)));
+  LOGBRUSH log{};
+  ASSERT_NE(GetObjectW(brush, sizeof log, &log), 0);
+  EXPECT_EQ(log.lbColor, RGB(0x1d, 0x28, 0x3b));
+  EXPECT_EQ(GetBkColor(dc), RGB(0x1d, 0x28, 0x3b));
+  EXPECT_EQ(GetTextColor(dc), RGB(0xf5, 0xf9, 0xff));
+  ReleaseDC(e, dc);
+}
+
+// The EDIT really paints on the dark fill, not only the brush the window hands out.
+TEST_F(SettingsTest, TheNameEditPaintsDark) {
+  // An EDIT paints nothing while its window is hidden: shown far off screen, not activated, no task bar button.
+  SetWindowLongPtrW(win.hwnd(), GWL_EXSTYLE, WS_EX_TOOLWINDOW);
+  SetWindowPos(win.hwnd(), nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  ShowWindow(win.hwnd(), SW_SHOWNOACTIVATE);
+  const HWND e = edit(L"名");
+  RECT rc{};
+  GetClientRect(e, &rc);
+  const HDC screen = GetDC(nullptr);
+  const HDC memory = CreateCompatibleDC(screen);
+  BITMAPINFO info{};  // 32 bit whatever the desktop's colour depth is
+  info.bmiHeader = {sizeof info.bmiHeader, rc.right, -rc.bottom, 1, 32, BI_RGB};
+  void* bits = nullptr;
+  const HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+  ASSERT_NE(bitmap, nullptr);
+  const HGDIOBJ previous = SelectObject(memory, bitmap);
+  FillRect(memory, &rc, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+  SendMessageW(e, WM_PRINT, reinterpret_cast<WPARAM>(memory), PRF_CLIENT | PRF_ERASEBKGND);
+  // Beside the text, which starts at the left.
+  EXPECT_EQ(GetPixel(memory, rc.right - 3, rc.bottom - 3), RGB(0x1d, 0x28, 0x3b));
+  EXPECT_EQ(GetPixel(memory, rc.right / 2, rc.bottom / 2), RGB(0x1d, 0x28, 0x3b));
+  SelectObject(memory, previous);
+  DeleteObject(bitmap);
+  DeleteDC(memory);
+  ReleaseDC(nullptr, screen);
+}
+
 // ------------------------------------------------------------------------------ layout
 bool inside(const Rect& a, const Rect& outer) {
   return a.x >= outer.x - 0.5f && a.y >= outer.y - 0.5f && a.right() <= outer.right() + 0.5f &&
@@ -229,6 +277,30 @@ void checkLayout(Widget& w) {
     }
     if (const auto* runs = dynamic_cast<RunsLabel*>(shown[i])) EXPECT_LE(runsWidth(runs->runs), r.w + 1);
     checkLayout(*shown[i]);
+  }
+}
+
+// 896x560 at a fractional scale, rounded to whole pixels: still the layout of the full window.
+TEST(MainView, AFractionShortOfTheFullSizeKeepsTheNormalLayout) {
+  MockDisplayViewModel vm(true);
+  DisplayWindow win(vm);
+  win.relayout();
+  Widget& view = *win.root().children()[0];
+  const auto parts = [&view] {
+    std::vector<Rect> out;
+    for (const auto& c : view.children())
+      if (c->visible()) out.push_back(c->bounds);
+    return out;
+  };
+  const auto full = parts();
+  view.bounds = {view.bounds.x, view.bounds.y, 895.6f - 2, 559.7f - view.bounds.y - 1};
+  view.layoutAll();
+  const auto rounded = parts();
+  ASSERT_EQ(rounded.size(), full.size());
+  for (std::size_t i = 0; i < full.size(); ++i) {
+    EXPECT_FLOAT_EQ(rounded[i].x, full[i].x);
+    EXPECT_NEAR(rounded[i].y, full[i].y, 0.5f);  // the bottom part follows the bottom edge
+    EXPECT_FLOAT_EQ(rounded[i].w, full[i].w);
   }
 }
 
@@ -260,6 +332,16 @@ TEST(MainView, LongNamesSeveralAddressesAndANoticeStayInside) {
           win.relayout();
           Widget& view = *win.root().children()[0];
           checkLayout(view);
+          // A work area smaller than the window (1366x768 at 175 %, 4K at 500 %).
+          const Rect full = view.bounds;
+          for (const Size size : {Size{780, 416}, Size{768, 408}}) {
+            SCOPED_TRACE(testing::Message() << size.w << "x" << size.h);
+            view.bounds = {full.x, full.y, size.w - 2, size.h - full.y - 1};
+            view.layoutAll();
+            checkLayout(view);
+          }
+          view.bounds = full;
+          view.layoutAll();
           win.openSettings();
           checkLayout(*win.topOverlay());
         }

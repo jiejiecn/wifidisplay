@@ -62,7 +62,7 @@ gtest_discover_tests(ed_util_tests)
 
 # Shared UI toolkit: parts that need no window.
 if(TARGET ed_ui)
-  add_executable(ed_ui_tests ui/app_icon_test.cpp ui/tray_menu_test.cpp ui/window_close_test.cpp ui/overlay_test.cpp)
+  add_executable(ed_ui_tests ui/app_icon_test.cpp ui/tray_menu_test.cpp ui/window_close_test.cpp ui/overlay_test.cpp ui/canvas_test.cpp)
   ed_apply_defaults(ed_ui_tests WIN7)
   target_link_libraries(ed_ui_tests PRIVATE ed::ui GTest::gtest GTest::gtest_main)
   gtest_discover_tests(ed_ui_tests)
@@ -82,6 +82,24 @@ if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core)
   gtest_discover_tests(ed_host_tests)
 endif()
 
+# The Host's main view, pages and dialogs, on windows that are not shown.
+if(ED_BUILD_HOST AND TARGET ed_host_core AND TARGET ed_ui)
+  set(ed_host_src ${PROJECT_SOURCE_DIR}/host-windows/src)
+  add_executable(ed_host_ui_tests host/view_test.cpp
+    ${ed_host_src}/mock_host_view_model.cpp
+    ${ed_host_src}/host_window.cpp
+    ${ed_host_src}/screens_page.cpp
+    ${ed_host_src}/simple_pages.cpp
+    ${ed_host_src}/radar.cpp
+    ${ed_host_src}/host_dialog.cpp
+    ${ed_host_src}/screen_dialog.cpp
+    ${ed_host_src}/settings_dialog.cpp
+    ${ed_host_src}/pair_dialog.cpp)
+  target_include_directories(ed_host_ui_tests PRIVATE ${ed_host_src})
+  ed_apply_defaults(ed_host_ui_tests)
+  target_link_libraries(ed_host_ui_tests PRIVATE ed::host_core ed::driver_setup_core ed::ui ed::common imm32 shell32
+    GTest::gtest GTest::gtest_main)
+  gtest_discover_tests(ed_host_ui_tests)
 # macOS: the portable Host tests (the others drive the Win32 application) and the Mac core's own.
 if(APPLE AND ED_BUILD_HOST AND TARGET ed_host_core)
   add_executable(ed_host_tests host/session_test.cpp host/screen_manager_test.cpp)
@@ -107,7 +125,7 @@ if(ED_BUILD_DISPLAY AND TARGET ed_display_core)
   gtest_discover_tests(ed_display_tests)
 endif()
 
-# The display's main view and 设置 dialog, on windows that are never shown.
+# The display's main view and 设置 dialog, on windows that are not shown on screen.
 if(ED_BUILD_DISPLAY AND TARGET ed_display_core AND TARGET ed_ui)
   set(ed_display_src ${PROJECT_SOURCE_DIR}/display-windows/src)
   add_executable(ed_display_ui_tests display/view_test.cpp

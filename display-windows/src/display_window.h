@@ -45,6 +45,7 @@ class DisplayWindow : public ed::ui::Window {
 
  protected:
   void layoutContent(const ed::ui::Rect& area) override;
+  void paintBackground(ed::ui::Canvas& c) override;
   bool onKeyDown(UINT vk) override;
   void onCloseRequested() override;
   void onUserClose() override;

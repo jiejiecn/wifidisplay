@@ -145,5 +145,22 @@ TEST_F(Overlay, NativeEditOnlyInTheTopLayer) {
   EXPECT_EQ(GetWindowLongPtrW(edit, GWL_STYLE) & WS_VISIBLE, 0);
 }
 
+TEST_F(Overlay, ClickingAFieldPartlyScrolledOutBringsItIntoView) {
+  struct Scrolled : Page {
+    TextField* field = add<TextField>();
+    float doLayout(const Rect& area, float scrollY) override {
+      field->bounds = {area.x, area.y + 90 - scrollY, 200, 28};
+      return 200;
+    }
+  };
+  Scrolled* page = window.root().add<Scrolled>();
+  page->bounds = {300, 100, 220, 100};
+  page->layoutAll();
+  click({300, 192, 200, 6});  // the part that shows
+  EXPECT_EQ(page->scrollY(), 18.0f);
+  ASSERT_NE(page->field->nativeHandle(), nullptr);
+  EXPECT_NE(GetWindowLongPtrW(page->field->nativeHandle(), GWL_STYLE) & WS_VISIBLE, 0);
+}
+
 }  // namespace
 }  // namespace ed::ui

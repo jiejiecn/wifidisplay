@@ -29,13 +29,13 @@ struct ScreenInfo {
   int fps = ed::codec::kDefaultFps;
   float mbps = ed::codec::kDefaultKbps / 1000.0f;  // R4
   AdvancedSettings advanced;
-  std::wstring error;           // why the last connection ended; on its own line in the card
+  std::wstring error;           // why the last connection ended; on its own line in its row
   std::wstring note;            // the same line, not as an error
   bool needsPairing = false;    // the button reads 配对 and asks for the code
-  bool removable = false;       // the card offers 删除
+  bool removable = false;       // its dialog offers 删除这台屏幕
 };
 
-// True when the settings a card can change differ (应用更改 is shown then).
+// True when the settings a screen's dialog can change differ (应用更改 is shown then).
 inline bool settingsDiffer(const ScreenInfo& a, const ScreenInfo& b) {
   return a.width != b.width || a.height != b.height || a.fps != b.fps || a.mbps != b.mbps ||
          a.advanced.gpu != b.advanced.gpu || a.advanced.encoder != b.advanced.encoder ||
@@ -71,7 +71,7 @@ struct OnlineDisplay {
 struct QuickFailure {
   std::wstring name, message;
   bool needsCode = false;  // the code (or the 配对 button) is needed
-  bool saved = true;       // its card is on 屏幕; otherwise the message is on 连接
+  bool saved = true;       // it has a row in the main view; otherwise the message is on 添加屏幕
 };
 
 // What the tray menu's connect needs from the window at once.
@@ -87,7 +87,7 @@ struct PairDialogState {
   unsigned serial = 0;   // changes when the typed digits have to be cleared
 };
 
-// The card on top of 屏幕 while the virtual display driver is missing or out of date.
+// The card above the screens while the virtual display driver is missing or out of date.
 struct DriverCardState {
   bool visible = false;
   std::wstring title, text;
@@ -132,6 +132,7 @@ class IHostViewModel {
   virtual std::vector<GpuChoice> gpuChoices() const = 0;
 
   virtual std::wstring appVersion() const = 0;
+  virtual std::wstring computerName() const = 0;  // this computer's, for the head of the main view
 
   virtual std::wstring nearbyMessage() const { return {}; }  // why a button of the list did nothing
   virtual void activateNearby(const std::wstring& /*id*/) {}
@@ -145,7 +146,6 @@ class IHostViewModel {
   virtual bool autostart() const { return false; }
   virtual void setAutostart(bool /*on*/) {}
   virtual void setConnectPageVisible(bool /*visible*/) {}
-  virtual bool searching() const { return true; }  // 正在查找附近的屏幕…
 
   // ---- tray menu
   virtual std::vector<OnlineDisplay> onlineDisplays() const { return {}; }

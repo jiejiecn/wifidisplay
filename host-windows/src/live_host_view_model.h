@@ -79,9 +79,9 @@ class LiveHostViewModel : public IHostViewModel {
   bool autostart() const override;
   void setAutostart(bool on) override;
   void setConnectPageVisible(bool visible) override;
-  bool searching() const override;
   std::vector<GpuChoice> gpuChoices() const override;
   std::wstring appVersion() const override { return L"" ED_VERSION; }
+  std::wstring computerName() const override;
 
   bool live() const override { return true; }
   void connectAddress(const std::wstring& address) override;
@@ -156,7 +156,7 @@ class LiveHostViewModel : public IHostViewModel {
   PairDialogState dialog_;
   std::wstring nearbyMessage_;
   int nearbyAttempt_ = 0;
-  std::map<int, std::wstring> notices_;  // by screen id: a refusal to show in its card
+  std::map<int, std::wstring> notices_;  // by screen id: a refusal to show in its row
   std::vector<Quick> quick_;
 #ifdef _WIN32
   Install install_ = Install::Idle;

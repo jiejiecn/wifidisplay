@@ -26,10 +26,13 @@ MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(op
   b.height = 1440;
   screens_.push_back(b);
 
-  if (options.state == L"reconnecting") {
+  if (options.state == L"reconnecting" || options.state == L"error") {
     screens_[0].state = ScreenState::Reconnecting;
     screens_[0].subtitle = L"已配对 · 上次连接 刚刚";
     screens_[0].note = L"连接中断了，正在重新连接…";
+    if (options.state == L"error") screens_[1].error = L"连不上这台屏幕，请检查地址，并确认它已打开显示端程序";
+  } else if (options.state == L"none") {
+    screens_.clear();
   } else if (options.state == L"two") {
     screens_[1].state = ScreenState::Connected;
     screens_[1].subtitle = L"已配对 · 刚刚连接";
@@ -143,6 +146,7 @@ void MockHostViewModel::connect(int id) {
   for (auto& e : screens_)
     if (e.id == id) {
       e.state = ScreenState::Connected;
+      e.error.clear();
       e.subtitle = L"已配对 · 刚刚连接";
     }
 }

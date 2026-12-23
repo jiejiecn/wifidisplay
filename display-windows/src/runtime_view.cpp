@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Runtime view (mockup 04): frame + overlays drawn locally by the display (R11, never part of the encoded frame).
+// Runtime view (mockup v6/06): frame + overlays drawn locally by the display (R11, never part of the encoded frame).
 #include <windows.h>
 
 #include <algorithm>
@@ -8,7 +8,7 @@
 
 #include "display_views.h"
 #include "demo_frame_renderer.h"
-#include "ed/ui/icons.h"
+#include "ed/ui/cosmos.h"
 
 namespace ed::display {
 
@@ -31,13 +31,13 @@ std::wstring fmt1(float v) {
   return b;
 }
 
-// Floating overlay surface: translucent white with accent border (CSS: backdrop-filter blur is not available).
-void overlaySurface(Canvas& c, const Rect& r, float radius, float alphaFill, float shadowDy, float shadowBlur,
-                    float shadowAlpha) {
-  softShadow(c, r, radius, shadowDy, shadowBlur, Color::rgb(0x1f324a, shadowAlpha));
-  c.fillRRect(r, radius, Color::rgb(0xffffff, alphaFill));
-  c.strokeRRect(r, radius, theme::accent.withAlpha(0.18f));
+// Floating overlay surface: dark glass (CSS: backdrop-filter blur is not available).
+void overlaySurface(Canvas& c, const Rect& r, float radius, float alphaFill) {
+  c.fillRRect(r, radius, Color::rgb(0x0b1625, alphaFill));
+  c.strokeRRect(r, radius, Color::rgb(0xffffff, 0.22f));
 }
+
+const Color kOverlayText = Color::rgb(0xf5f9ff), kOverlaySub = Color::rgb(0xc6d1e6);
 
 // ---- elements: where they go in the video area and how they look
 
@@ -69,13 +69,13 @@ std::wstring rightPillText(const RuntimeStats& st) {
 
 Rect leftPillRect(const Rect& area, const RuntimeStats& st) {
   const Metrics m = metrics(area);
-  float tw = std::ceil(measureText(leftPillText(st), ts(m.pillText, Color::rgb(0x1b2733))).w);
+  float tw = std::ceil(measureText(leftPillText(st), ts(m.pillText, kOverlayText)).w);
   return {area.x + m.margin, area.y + m.margin, m.pillPad + 7 + 8 + tw + m.pillPad + 2, m.pillH};
 }
 
 Rect rightPillRect(const Rect& area, const RuntimeStats& st) {
   const Metrics m = metrics(area);
-  float tw = std::ceil(measureText(rightPillText(st), ts(m.pillText, Color::rgb(0x1d4f7c))).w);
+  float tw = std::ceil(measureText(rightPillText(st), ts(m.pillText, kOverlayText)).w);
   const float w = tw + 2 * m.pillPad + 2;
   return {area.right() - m.margin - w, area.y + m.margin, w, m.pillH};
 }
@@ -90,7 +90,7 @@ Rect panelRect(const Rect& area) {
 // Bottom right.
 Rect hintRect(const Rect& area, const std::wstring& text) {
   const Metrics m = metrics(area);
-  float tw = std::ceil(measureText(text, ts(m.hintText, Color::rgb(0x3a4654))).w);
+  float tw = std::ceil(measureText(text, ts(m.hintText, kOverlaySub)).w);
   float w = tw + 2 * m.hintPad + 2;
   return {area.right() - m.margin - w, area.bottom() - m.margin - m.hintH, w, m.hintH};
 }
@@ -98,32 +98,30 @@ Rect hintRect(const Rect& area, const std::wstring& text) {
 // top-left: dot + "<电脑> · 已连接"
 void drawLeftPill(Canvas& c, const Rect& area, const Rect& r, const RuntimeStats& st) {
   const Metrics m = metrics(area);
-  TextStyle s = ts(m.pillText, Color::rgb(0x1b2733));
-  overlaySurface(c, r, r.h * 0.5f - 1, 0.90f, 4, 14, 0.10f);
-  c.fillEllipse({r.x + 1 + m.pillPad + 3.5f, r.cy()}, 3.5f, 3.5f, theme::dotGreen);
+  TextStyle s = ts(m.pillText, kOverlayText);
+  overlaySurface(c, r, r.h * 0.5f, 0.86f);
+  c.fillEllipse({r.x + 1 + m.pillPad + 3.5f, r.cy()}, 3.5f, 3.5f, cosmos::lit);
   c.text(leftPillText(st), Rect{r.x + 1 + m.pillPad + 7 + 8, r.y, r.w - (2 * m.pillPad + 7 + 8 + 2) + 4, r.h}, s);
 }
 
 // top-right: resolution · fps · bitrate
 void drawRightPill(Canvas& c, const Rect& area, const Rect& r, const RuntimeStats& st) {
   const Metrics m = metrics(area);
-  TextStyle s = ts(m.pillText, Color::rgb(0x1d4f7c));
-  overlaySurface(c, r, 8, 0.90f, 4, 14, 0.10f);
+  TextStyle s = ts(m.pillText, kOverlayText);
+  overlaySurface(c, r, r.h * 0.5f, 0.86f);
   c.text(rightPillText(st), Rect{r.x + 1 + m.pillPad, r.y, r.w - 2 * m.pillPad + 2, r.h}, s);
 }
 
 void drawHint(Canvas& c, const Rect& area, const Rect& r, const std::wstring& t) {
   const Metrics m = metrics(area);
-  TextStyle s = ts(m.hintText, Color::rgb(0x3a4654));
-  softShadow(c, r, 8, 4, 14, Color::rgb(0x1f324a, 0.08f));
-  c.fillRRect(r, 8, Color::rgb(0xffffff, 0.86f));
-  c.strokeRRect(r, 8, theme::accent.withAlpha(0.16f));
+  TextStyle s = ts(m.hintText, kOverlaySub);
+  overlaySurface(c, r, r.h * 0.5f, 0.86f);
   c.text(t, Rect{r.x + 1 + m.hintPad, r.y, r.w - 2 * m.hintPad + 2, r.h}, s);
 }
 
 void drawDebugPanel(Canvas& c, const Rect& area, const Rect& panel, const RuntimeStats& st);
 
-// Draws `draw` into a bitmap just large enough for `element` and its shadow (`margin`).
+// Draws `draw` into a bitmap just large enough for `element` and `margin` around it.
 template <class F>
 void renderElement(std::vector<OverlayImage>& out, const Rect& area, const Rect& element, float margin, float scale,
                    F draw) {
@@ -208,11 +206,11 @@ std::vector<OverlayImage> RuntimeView::renderOverlays(Size size, float scale) co
   if (pillsVisible()) {
     if (!debug) {
       const Rect l = leftPillRect(area, st);
-      renderElement(out, area, l, 24, scale, [&](Canvas& c) { drawLeftPill(c, area, l, st); });
+      renderElement(out, area, l, 2, scale, [&](Canvas& c) { drawLeftPill(c, area, l, st); });
     }
     if (!rightPillText(st).empty()) {
       const Rect r = rightPillRect(area, st);
-      renderElement(out, area, r, 24, scale, [&](Canvas& c) { drawRightPill(c, area, r, st); });
+      renderElement(out, area, r, 2, scale, [&](Canvas& c) { drawRightPill(c, area, r, st); });
     }
   }
   const Rect panel = panelRect(area);
@@ -220,7 +218,7 @@ std::vector<OverlayImage> RuntimeView::renderOverlays(Size size, float scale) co
   if (hintVisible_) {
     const std::wstring text = hintText();
     const Rect h = hintRect(area, text);
-    renderElement(out, area, h, 24, scale, [&](Canvas& c) { drawHint(c, area, h, text); });
+    renderElement(out, area, h, 2, scale, [&](Canvas& c) { drawHint(c, area, h, text); });
   }
   return out;
 }
@@ -231,8 +229,8 @@ namespace {
 struct PanelRows {
   float radius, pad, header, big, bigSize, bar, legend, tiles, tileH, tileGap, tilePad, keySize, valueSize, unitSize;
 };
-constexpr PanelRows kCompactRows{10, 12, 11, 28, 24, 63, 78, 101, 40, 6, 6, 10.5f, 12.5f, 10.5f};
-constexpr PanelRows kFullRows{12, 14, 13, 39, 30, 83, 98, 124, 46, 8, 8, 10, 13.5f, 9.5f};
+constexpr PanelRows kCompactRows{14, 12, 11, 28, 24, 63, 78, 101, 40, 6, 6, 10.5f, 12.5f, 10.5f};
+constexpr PanelRows kFullRows{16, 14, 13, 39, 30, 83, 98, 124, 46, 8, 8, 10, 13.5f, 9.5f};
 
 // Legend entry text; a second from 1000 ms on keeps it short.
 std::wstring legendText(const wchar_t* name, bool known, float ms) {
@@ -245,11 +243,10 @@ std::wstring legendText(const wchar_t* name, bool known, float ms) {
 void drawDebugPanel(Canvas& c, const Rect& area, const Rect& panel, const RuntimeStats& st) {
   const bool compact = metrics(area).compact;
   const PanelRows& p = compact ? kCompactRows : kFullRows;
-  // Half transparent, no shadow: the picture stays visible behind it. Text is dark enough for any picture.
-  const Color heading = Color::rgb(0x0a4f8c), label = Color::rgb(0x2b333d), value = Color::rgb(0x0d1116);
-  const Color good = Color::rgb(0x0a5c0a), warn = Color::rgb(0x7a4300), bad = Color::rgb(0x9b0f18);
-  c.fillRRect(panel, p.radius, Color::rgb(0xffffff, 0.68f));
-  c.strokeRRect(panel, p.radius, theme::accent.withAlpha(0.28f));
+  // Nearly opaque, no shadow: the picture shows through only faintly, so that its text does not mix with the numbers.
+  const Color heading = theme::accent, label = kOverlaySub, value = theme::white;
+  const Color good = cosmos::lit, warn = theme::warn, bad = theme::danger;
+  overlaySurface(c, panel, p.radius, 0.88f);  // text of a bright picture must not show through
   const float x = panel.x + 1 + p.pad;
   const float w = panel.w - 2 - 2 * p.pad;
   const float right = x + w;
@@ -273,26 +270,26 @@ void drawDebugPanel(Canvas& c, const Rect& area, const Rect& panel, const Runtim
       std::swprintf(num, 16, L"%d", static_cast<int>(std::lround(static_cast<double>(st.latencyMs))));
     TextMetrics m = measureTextEx(num, big);
     float baseline = panel.y + p.big + m.baseline - 1;
-    c.runs({{num, big, 0}, {L"ms 画面延迟", ts(12, label), 8}}, x, baseline);
+    c.runs({{num, big, 0}, {L"ms 画面延迟", ts(12, label), 4}}, x, baseline);
     if (!st.healthText.empty()) {
       const bool fine = st.healthText == L"连接良好";
       std::vector<Run> hr{{st.healthText, ts(11.5f, fine ? good : warn, true), 0}};
       float hw = runsWidth(hr);
       c.runs(hr, right - hw, baseline);
-      c.fillEllipse({right - hw - 6 - 3.5f, baseline - 4.5f}, 3.5f, 3.5f, fine ? theme::dotGreen : theme::warn);
+      c.fillEllipse({right - hw - 6 - 3.5f, baseline - 4.5f}, 3.5f, 3.5f, fine ? good : warn);
     }
   }
 
   // 3-segment bar
   {
     Rect bar{x, panel.y + p.bar, w, 6};
-    c.fillRRect(bar, 3, Color::rgb(0x000000, 0.12f));
+    c.fillRRect(bar, 3, Color::rgb(0xffffff, 0.12f));
     const float parts[3] = {st.pcKnown ? st.pcMs : 0, st.netKnown ? st.netMs : 0, st.displayKnown ? st.displayMs : 0};
     const bool known[3] = {st.pcKnown, st.netKnown, st.displayKnown};
     float total = std::max(1.0f, parts[0] + parts[1] + parts[2]);
     c.pushClipRRect(bar, 3);
     float sx = bar.x;
-    const Color cols[3] = {Color::rgb(0x0f6cbd), Color::rgb(0xd98a00), Color::rgb(0x2fa84f)};
+    const Color cols[3] = {Color::rgb(0x8988ff), warn, good};
     for (int i = 0; i < 3; ++i) {
       float pw = bar.w * parts[i] / total;
       c.fillRect(Rect{sx, bar.y, pw, bar.h}, cols[i]);
@@ -315,7 +312,7 @@ void drawDebugPanel(Canvas& c, const Rect& area, const Rect& panel, const Runtim
     float lx = x;
     float baseY = panel.y + p.legend + 11.5f;
     for (int i = 0; i < 3; ++i) {
-      c.fillRRect(Rect{lx, baseY - 7, 7, 7}, 2, cols[i]);
+      c.fillRRect(Rect{lx, baseY - 7, 7, 7}, 1, cols[i]);
       std::vector<Run> rr{{texts[i], ts(size, label), 0}};
       c.runs(rr, lx + 7 + square, baseY);
       lx += 7 + square + runsWidth(rr) + gap;
@@ -338,13 +335,13 @@ void drawDebugPanel(Canvas& c, const Rect& area, const Rect& panel, const Runtim
     const Tile tiles[4] = {tile(L"网络波动", st.jitterKnown, st.jitterMs, L"ms", value),
                            tile(L"网速", st.mbpsKnown, st.mbps, L"Mbps", value),
                            tile(L"帧率", st.fpsKnown, st.actualFps, L"帧/秒", value),
-                           tile(L"画面丢失", st.lossKnown, st.lossPct, L"%", st.lossPct < 1.0f ? good : bad)};
+                           tile(L"画面丢失", st.lossKnown, st.lossPct, L"%", st.lossPct < 1.0f ? value : bad)};
     float tw = (w - 3 * p.tileGap) / 4.0f;
     float ty = panel.y + p.tiles;
     for (int i = 0; i < 4; ++i) {
       Rect r{x + static_cast<float>(i) * (tw + p.tileGap), ty, tw, p.tileH};
-      c.fillRRect(r, 7, Color::rgb(0xffffff, 0.35f));
-      c.strokeRRect(r, 7, Color::rgb(0x000000, 0.10f));
+      c.fillRRect(r, 9, Color::rgb(0xffffff, 0.07f));
+      c.strokeRRect(r, 9, Color::rgb(0xffffff, 0.12f));
       c.text(tiles[i].k, Rect{r.x + p.tilePad + 1, r.y + (compact ? 4.0f : 7.0f), r.w - p.tilePad - 3, 14},
              ts(p.keySize, label));
       TextStyle vs = ts(p.valueSize, tiles[i].vc, true, true);

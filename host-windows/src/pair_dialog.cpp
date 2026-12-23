@@ -3,22 +3,16 @@
 
 #include <cmath>
 
+#include "ed/ui/cosmos.h"
+
 namespace ed::host {
 
 using namespace ed::ui;
 
 namespace {
-constexpr float kWidth = 380.0f, kPad = 20.0f, kBtnH = 30.0f;
-constexpr float kBoxW = 44.0f, kBoxH = 56.0f, kBoxGap = 8.0f;
+constexpr float kWidth = 420.0f, kHeight = 228.0f;
+constexpr float kBoxW = 46.0f, kBoxH = 58.0f, kBoxGap = 8.0f, kGroupGap = 14.0f;  // 3 + 3
 constexpr std::size_t kDigits = 6;
-
-TextStyle style(float size, Color color, bool bold = false) {
-  TextStyle s;
-  s.size = size;
-  s.color = color;
-  s.bold = bold;
-  return s;
-}
 
 std::wstring clipboardText(HWND owner) {
   std::wstring text;
@@ -38,8 +32,11 @@ PairDialog::PairDialog(Window& window, IHostViewModel& vm) : win_(window), vm_(v
   const PairDialogState state = vm_.pairDialog();
   serial_ = state.serial;
   digits_ = state.digits;
-  const Size size = window.logicalSize();
-  bounds = {0, 0, size.w, size.h};
+  cancel_ = add<Button>(L"取消");
+  cancel_->height = 32;
+  cancel_->paddingX = 20;
+  cancel_->onClicked = [this] { vm_.closePairDialog(); };  // the window closes the overlay
+  layout();
 }
 
 void PairDialog::sync(const PairDialogState& state) {
@@ -48,91 +45,54 @@ void PairDialog::sync(const PairDialogState& state) {
   digits_ = state.digits;
 }
 
-PairDialog::Geometry PairDialog::geometry() const {
-  Geometry g;
-  const float h = 18 + 22 + 16 + kBoxH + 10 + 34 + 8 + kBtnH + 16;
-  g.card = {std::round(bounds.cx() - kWidth * 0.5f), std::round(bounds.cy() - h * 0.5f), kWidth, h};
-  g.titleY = g.card.y + 18;
-  g.boxesY = g.titleY + 22 + 16;
-  g.statusY = g.boxesY + kBoxH + 10;
-  const float w = std::ceil(measureText(L"取消", style(12.5f, theme::text)).w) + 28;
-  g.cancel = {g.card.right() - kPad - w, g.card.bottom() - 16 - kBtnH, w, kBtnH};
-  return g;
+Rect PairDialog::card() const {
+  const Size size = win_.logicalSize();
+  return {std::round((size.w - kWidth) * 0.5f), std::round((size.h - kHeight) * 0.5f), kWidth, kHeight};
+}
+
+void PairDialog::layout() {
+  const Size size = win_.logicalSize();
+  bounds = {0, 0, size.w, size.h};
+  const Rect k = card().inset(1);
+  const float w = cancel_->preferredWidth();
+  cancel_->bounds = {k.right() - 20 - w, k.bottom() - 18 - cancel_->preferredHeight(), w, cancel_->preferredHeight()};
 }
 
 void PairDialog::paintSelf(Canvas& c) {
-  const Size size = win_.logicalSize();
-  bounds = {0, 0, size.w, size.h};
   const PairDialogState state = vm_.pairDialog();
   sync(state);
-  c.fillRect(bounds, Color::rgb(0x101828, 0.38f));
-  const Geometry g = geometry();
-  c.shadow(g.card, 12, 18, 48, Color::rgb(0x101828, 0.30f));
-  c.fillRRect(g.card, 12, theme::surface);
-  c.strokeRRect(g.card, 12, theme::border2);
+  cosmos::drawShade(c, bounds);
+  const Rect outer = card(), k = outer.inset(1);
+  cosmos::drawDialog(c, outer);
 
-  TextStyle title = style(15, theme::textStrong, true);
-  title.ellipsis = true;
+  TextStyle title = cosmos::cut(cosmos::ts(16, theme::text, true));
   title.h = HAlign::Center;
-  const std::wstring who = state.name.empty() ? L"屏幕上" : L"“" + state.name + L"”上";
-  std::wstring heading = L"输入" + who + L"显示的 6 位数字";
+  const float room = k.w - 40;
   // A long name gives way, the sentence stays whole.
-  std::wstring name = state.name;
-  while (!name.empty() && measureText(heading, title).w > kWidth - 2 * kPad) {
-    name.pop_back();
-    heading = L"输入“" + name + L"…”上显示的 6 位数字";
-  }
-  c.text(heading, Rect{g.card.x + kPad, g.titleY, kWidth - 2 * kPad, 22}, title);
+  const std::wstring heading =
+      state.name.empty() ? std::wstring(L"输入屏幕上显示的 6 位数字")
+                         : cosmos::fitName(L"输入“", state.name, L"”上显示的 6 位数字", title, room);
+  c.text(heading, Rect{k.x + 20, k.y + 22, room, 22}, title);
 
-  const float total = kDigits * kBoxW + (kDigits - 1) * kBoxGap;
-  float x = std::round(g.card.cx() - total * 0.5f);
-  TextStyle digit = style(24, state.busy ? theme::muted : theme::textStrong, true);
-  digit.mono = true;
+  float x = k.x + 44;
+  TextStyle digit = cosmos::ts(27, state.busy ? theme::muted : theme::text);
+  digit.semibold = true;
   digit.h = HAlign::Center;
   for (std::size_t i = 0; i < kDigits; ++i, x += kBoxW + kBoxGap) {
-    const Rect box{x, g.boxesY, kBoxW, kBoxH};
+    if (i == kDigits / 2) x += kGroupGap;
+    const Rect box{x, k.y + 66, kBoxW, kBoxH};
     const bool active = !state.busy && i == digits_.size();
-    c.fillRRect(box, 8, state.busy ? theme::surface2 : theme::surface);
-    c.strokeRRect(box, 8, active ? theme::accent : theme::border2, active ? 2.0f : 1.0f);
+    c.fillRRect(box, 14, active ? theme::accent.withAlpha(0.07f) : theme::buttonFill);
+    c.strokeRRect(box, 14, active ? theme::accent : Color::rgb(0xffffff, 0.16f), active ? 2.0f : 1.0f);
     if (i < digits_.size())
       c.text(digits_.substr(i, 1), box, digit);
     else if (active)
-      c.fillRect(Rect{box.cx() - 0.75f, box.cy() - 12, 1.5f, 24}, theme::accent);
+      c.fillRect(Rect{box.cx() - 0.75f, box.cy() - 13, 1.5f, 26}, theme::accent);
   }
 
-  TextStyle status = style(12, !state.error.empty() ? theme::danger : theme::muted);
+  TextStyle status = cosmos::wrapped(12.5f, !state.error.empty() ? theme::danger : theme::muted, 18.0f);
   status.h = HAlign::Center;
-  status.wrap = true;
-  status.v = VAlign::Top;
-  const std::wstring line = state.busy ? L"正在配对…" : state.error;
-  c.text(line, Rect{g.card.x + kPad, g.statusY, kWidth - 2 * kPad, 34}, status);
-
-  const Color bg = down_ && hover_ ? Color::rgb(0xe9edf2) : hover_ ? Color::rgb(0xf5f7fa) : theme::surface;
-  c.fillRRect(g.cancel, theme::controlRadius, bg);
-  c.strokeRRect(g.cancel, theme::controlRadius, hover_ ? Color::rgb(0x000000, 0.2f) : theme::border2);
-  TextStyle button = style(12.5f, Color::rgb(0x22272e));
-  button.h = HAlign::Center;
-  c.text(L"取消", g.cancel, button);
-}
-
-void PairDialog::onMouseMove(Point p) {
-  const bool over = geometry().cancel.contains(p);
-  if (over != hover_) {
-    hover_ = over;
-    invalidate();
-  }
-}
-
-void PairDialog::onMouseDown(Point p) {
-  down_ = geometry().cancel.contains(p);
-  invalidate();
-}
-
-void PairDialog::onMouseUp(Point p) {
-  const bool clicked = down_ && geometry().cancel.contains(p);
-  down_ = false;
-  invalidate();
-  if (clicked) vm_.closePairDialog();  // the window closes the overlay; no member access afterwards
+  c.text(state.busy ? std::wstring(L"正在配对…") : state.error, Rect{k.x + 20, k.y + 136, room, 36}, status);
 }
 
 void PairDialog::append(const std::wstring& text) {
@@ -168,7 +128,5 @@ bool PairDialog::onKeyDown(unsigned vk) {
   }
   return true;
 }
-
-const wchar_t* PairDialog::cursor() const { return hover_ ? IDC_HAND : nullptr; }
 
 }  // namespace ed::host

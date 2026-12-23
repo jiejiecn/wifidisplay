@@ -6,7 +6,8 @@ namespace ed::host {
 
 // Extra states for screenshots; the default is the mockup.
 struct MockOptions {
-  std::wstring state;   // "reconnecting", "two" (both connected)
+  // "reconnecting", "error" (and the second screen failed), "two" (both connected), "none" (no screens)
+  std::wstring state;
   std::wstring driver;  // "missing", "installing", "failed", "restart", "refused", "broken", "update", "modes"
                         // macOS: "permission", "reopen", "unsupported"
   std::wstring dialog;  // "empty", "busy", "error"
@@ -46,6 +47,7 @@ class MockHostViewModel : public IHostViewModel {
   }
 
   std::wstring appVersion() const override { return L"" ED_VERSION; }
+  std::wstring computerName() const override { return L"书房电脑"; }
 
  private:
   void changed() {

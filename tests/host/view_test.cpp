@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The Host's main view, 添加屏幕 and dialogs. Windows are not shown; the view model is a fake.
+#include <gtest/gtest.h>
+
+#include <windows.h>
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "host_window.h"
+#include "mock_host_view_model.h"
+#include "radar.h"
+
+namespace ed::host {
+namespace {
+
+using namespace ed::ui;
+
+class FakeViewModel : public MockHostViewModel {
+ public:
+  explicit FakeViewModel(const MockOptions& options = {}) : MockHostViewModel(options) {
+    list = MockHostViewModel::screens();
+    driver = MockHostViewModel::driverCard();
+  }
+  std::vector<ScreenInfo> screens() const override { return list; }
+  void updateScreen(const ScreenInfo& s) override {
+    for (auto& e : list)
+      if (e.id == s.id) e = s;
+    ++updates;
+  }
+  void connect(int id) override { calls.push_back(L"connect " + std::to_wstring(id)); }
+  void disconnect(int id) override { calls.push_back(L"disconnect " + std::to_wstring(id)); }
+  void remove(int id) override {
+    std::erase_if(list, [id](const ScreenInfo& s) { return s.id == id; });
+    if (onChanged) onChanged();
+  }
+  PairDialogState pairDialog() const override { return pair; }
+  void closePairDialog() override {
+    pair.open = false;
+    if (onChanged) onChanged();
+  }
+  bool live() const override { return isLive; }
+  ConnectStatus connectStatus() const override { return status; }
+  void cancelConnect() override { calls.push_back(L"cancel"); }
+  bool autostart() const override { return autostartOn; }
+  void setAutostart(bool on) override {
+    if (!refuseAutostart) autostartOn = on;
+  }
+  DriverCardState driverCard() const override { return driver; }
+  void installDriver() override { calls.push_back(L"install"); }
+
+  std::vector<ScreenInfo> list;
+  std::vector<std::wstring> calls;
+  PairDialogState pair;
+  ConnectStatus status;
+  DriverCardState driver;
+  bool isLive = false, autostartOn = false, refuseAutostart = false;
+  int updates = 0;
+};
+
+template <class T>
+void collect(Widget& w, std::vector<T*>& out) {
+  if (!w.visible()) return;
+  if (T* t = dynamic_cast<T*>(&w)) out.push_back(t);
+  for (const auto& c : w.children()) collect(*c, out);
+}
+template <class T>
+std::vector<T*> all(Widget& w) {
+  std::vector<T*> out;
+  collect(w, out);
+  return out;
+}
+std::vector<Button*> buttons(Widget& w, const std::wstring& text) {
+  std::vector<Button*> out;
+  for (Button* b : all<Button>(w))
+    if (b->text == text) out.push_back(b);
+  return out;
+}
+std::vector<std::wstring> statuses(Widget& w) {
+  std::vector<std::wstring> out;
+  for (auto* s : all<cosmos::StatusLine>(w)) out.push_back(s->text);
+  return out;
+}
+
+struct HostViewTest : ::testing::Test {
+  HostViewTest() : win(vm) {
+    EXPECT_TRUE(win.create(GetModuleHandleW(nullptr)));
+    vm.onChanged = [this] { win.onModelChanged(); };
+  }
+  void click(const Widget& w) {
+    const float s = win.dpiScale();
+    const LPARAM at = MAKELPARAM(static_cast<int>(w.bounds.cx() * s), static_cast<int>(w.bounds.cy() * s));
+    SendMessageW(win.hwnd(), WM_MOUSEMOVE, 0, at);
+    SendMessageW(win.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, at);
+    SendMessageW(win.hwnd(), WM_LBUTTONUP, 0, at);
+  }
+  void escape() { SendMessageW(win.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0); }
+  Button& button(const std::wstring& text) {
+    Widget& layer = win.hasOverlay() ? *win.topOverlay() : win.root();
+    const auto found = buttons(layer, text);
+    EXPECT_FALSE(found.empty());
+    return *found.at(0);
+  }
+  bool has(const std::wstring& text) {
+    return !buttons(win.hasOverlay() ? *win.topOverlay() : win.root(), text).empty();
+  }
+  // Dropdowns of the screen dialog: 分辨率 流畅度 使用显卡 编码器.
+  Dropdown& dropdown(int i) { return *all<Dropdown>(*win.topOverlay()).at(static_cast<std::size_t>(i)); }
+
+  FakeViewModel vm;
+  HostWindow win;
+};
+
+TEST_F(HostViewTest, RowsSayWhatTheScreenIsDoing) {
+  EXPECT_EQ(statuses(win.root()), (std::vector<std::wstring>{L"1 台屏幕已连接", L"已连接", L"未连接 · 上次连接 昨天 22:14"}));
+  click(button(L"断开连接"));
+  click(button(L"连接"));
+  EXPECT_EQ(vm.calls, (std::vector<std::wstring>{L"disconnect 1", L"connect 2"}));
+
+  vm.list[0].state = ScreenState::Connecting;
+  vm.list[1].subtitle = L"192.168.1.30";
+  vm.list[1].needsPairing = true;
+  win.onModelChanged();
+  EXPECT_EQ(statuses(win.root()),
+            (std::vector<std::wstring>{L"没有连接屏幕", L"正在连接…", L"未连接 · 192.168.1.30"}));
+  EXPECT_TRUE(has(L"取消"));
+  EXPECT_TRUE(has(L"配对"));
+  vm.list[0].state = ScreenState::Reconnecting;
+  vm.list[1].subtitle = L"已配对";
+  win.onModelChanged();
+  EXPECT_EQ(statuses(win.root()), (std::vector<std::wstring>{L"没有连接屏幕", L"正在重新连接", L"未连接"}));
+  EXPECT_TRUE(has(L"断开连接"));
+}
+
+TEST_F(HostViewTest, TheDialogKeepsChangesOnlyWithApply) {
+  win.openScreen(1);
+  EXPECT_TRUE(has(L"完成"));
+  EXPECT_FALSE(has(L"应用更改"));
+  EXPECT_FALSE(has(L"删除这台屏幕"));
+  win.setPendingMbps(14);
+  EXPECT_FALSE(has(L"完成"));
+  EXPECT_TRUE(has(L"取消"));
+
+  click(*all<cosmos::CloseButton>(*win.topOverlay()).at(0));
+  EXPECT_FALSE(win.hasOverlay());
+  EXPECT_EQ(vm.updates, 0);
+
+  win.openScreen(1);
+  win.setPendingMbps(14);
+  dropdown(1).setSelected(0, true);
+  click(button(L"应用更改"));
+  EXPECT_FALSE(win.hasOverlay());
+  EXPECT_EQ(vm.list[0].mbps, 14.0f);
+  EXPECT_EQ(vm.list[0].fps, ed::codec::kFrameRates[0]);
+
+  // Back to the stored value: nothing to apply.
+  win.openScreen(1);
+  win.setPendingMbps(12);
+  win.setPendingMbps(14);
+  EXPECT_TRUE(has(L"完成"));
+  escape();
+  EXPECT_FALSE(win.hasOverlay());
+  EXPECT_EQ(vm.updates, 1);
+}
+
+TEST_F(HostViewTest, AStatusUpdateKeepsTheChoiceNotYetApplied) {
+  win.openScreen(1);
+  dropdown(0).setSelected(3, true);
+  vm.list[0].state = ScreenState::Reconnecting;
+  vm.list[0].subtitle = L"已配对 · 上次连接 刚刚";
+  vm.list[0].removable = true;
+  win.onModelChanged();
+  EXPECT_EQ(dropdown(0).selected, 3);
+  EXPECT_TRUE(has(L"应用更改"));
+  EXPECT_TRUE(has(L"删除这台屏幕"));
+}
+
+TEST_F(HostViewTest, SoftwareEncodingGreysTheGpu) {
+  win.openScreen(1);
+  EXPECT_TRUE(dropdown(2).enabled);
+  dropdown(3).setSelected(static_cast<int>(dropdown(3).items.size()) - 1, true);
+  EXPECT_FALSE(dropdown(2).enabled);
+  dropdown(3).setSelected(0, true);
+  EXPECT_TRUE(dropdown(2).enabled);
+}
+
+TEST_F(HostViewTest, ARemovedScreenTakesItsDialogAlong) {
+  win.openScreen(1);
+  click(dropdown(0));  // its popup is on top
+  vm.remove(1);
+  EXPECT_FALSE(win.hasOverlay());
+  SendMessageW(win.hwnd(), WM_MOUSEMOVE, 0, 0);  // destroys the closed layers
+  win.onModelChanged();
+
+  vm.list[0].removable = true;
+  win.onModelChanged();
+  win.openScreen(2);
+  click(button(L"删除这台屏幕"));
+  EXPECT_FALSE(win.hasOverlay());
+  EXPECT_TRUE(vm.list.empty());
+  EXPECT_TRUE(has(L"添加屏幕"));
+  win.openScreen(2);  // gone: nothing opens
+  EXPECT_FALSE(win.hasOverlay());
+}
+
+TEST_F(HostViewTest, TheCodeDialogReplacesTheSettingsDialogs) {
+  for (const bool screen : {true, false}) {
+    if (screen)
+      win.openScreen(1);
+    else
+      win.openSettings();
+    vm.pair = {true, L"客厅电视"};
+    win.onModelChanged();
+    ASSERT_NE(dynamic_cast<PairDialog*>(win.topOverlay()), nullptr);
+    SendMessageW(win.hwnd(), WM_MOUSEMOVE, 0, 0);
+    win.onModelChanged();
+    win.closeDialogs();  // the tray's jump leaves the code dialog
+    win.showPage(PageId::Connect);
+    EXPECT_NE(dynamic_cast<PairDialog*>(win.topOverlay()), nullptr);
+    click(button(L"取消"));
+    EXPECT_FALSE(vm.pair.open);
+    EXPECT_FALSE(win.hasOverlay());
+    win.showPage(PageId::Screens);
+  }
+}
+
+TEST_F(HostViewTest, BackAndEscapeReturnToTheMainView) {
+  click(button(L"添加屏幕"));
+  EXPECT_EQ(win.currentPage(), PageId::Connect);
+  click(button(L"返回"));
+  EXPECT_EQ(win.currentPage(), PageId::Screens);
+  click(button(L"调整屏幕位置"));
+  EXPECT_EQ(win.currentPage(), PageId::Arrange);
+  escape();
+  EXPECT_EQ(win.currentPage(), PageId::Screens);
+
+  win.showPage(PageId::Connect);
+  const HWND edit = all<TextField>(win.root()).at(0)->nativeHandle();
+  ASSERT_NE(edit, nullptr);
+  SendMessageW(edit, WM_KEYDOWN, VK_ESCAPE, 0);
+  EXPECT_EQ(win.currentPage(), PageId::Screens);
+
+  click(button(L"设置"));
+  EXPECT_TRUE(win.hasOverlay());
+  click(button(L"完成"));
+  EXPECT_FALSE(win.hasOverlay());
+}
+
+Label* label(Widget& w, const std::wstring& text) {
+  for (Label* l : all<Label>(w))
+    if (l->text == text) return l;
+  return nullptr;
+}
+
+TEST_F(HostViewTest, AddScreenAlwaysSaysItIsSearching) {
+  win.showPage(PageId::Connect);
+  EXPECT_NE(label(win.root(), L"正在查找附近的屏幕…"), nullptr);
+}
+
+TEST_F(HostViewTest, WhileConnectingTheButtonCancels) {
+  win.showPage(PageId::Connect);
+  vm.status = {true, false, L"正在连接…"};
+  win.onModelChanged();
+  click(button(L"取消"));
+  EXPECT_EQ(vm.calls, std::vector<std::wstring>{L"cancel"});
+}
+
+TEST_F(HostViewTest, ARefusedAutostartShowsTheRealState) {
+  vm.refuseAutostart = true;
+  win.openSettings();
+  Toggle& toggle = *all<Toggle>(*win.topOverlay()).at(0);
+  click(toggle);
+  EXPECT_FALSE(toggle.value);
+  vm.refuseAutostart = false;
+  click(toggle);
+  EXPECT_TRUE(toggle.value);
+}
+
+TEST_F(HostViewTest, TheDriverCardButton) {
+  vm.driver = {true, L"标题", L"正文", L"安装"};
+  win.onModelChanged();
+  click(button(L"安装"));
+  EXPECT_EQ(vm.calls, std::vector<std::wstring>{L"install"});
+
+  vm.driver.button = L"正在安装…";
+  vm.driver.busy = true;
+  win.onModelChanged();
+  EXPECT_FALSE(button(L"正在安装…").enabled);
+  click(button(L"正在安装…"));
+  EXPECT_EQ(vm.calls.size(), 1u);
+
+  vm.driver.button.clear();  // restart needed
+  win.onModelChanged();
+  EXPECT_NE(label(win.root(), L"正文"), nullptr);
+  EXPECT_FALSE(has(L"安装"));
+  EXPECT_FALSE(has(L"正在安装…"));
+}
+
+TEST_F(HostViewTest, AnErrorIsRedAndANoteIsNot) {
+  vm.list[0].note = L"说明";
+  vm.list[1].error = L"错误";
+  win.onModelChanged();
+  const auto same = [](Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; };
+  ASSERT_NE(label(win.root(), L"说明"), nullptr);
+  ASSERT_NE(label(win.root(), L"错误"), nullptr);
+  EXPECT_TRUE(same(label(win.root(), L"说明")->style.color, theme::muted));
+  EXPECT_TRUE(same(label(win.root(), L"错误")->style.color, theme::danger));
+}
+
+// Under a dialog the native EDIT is hidden; the field then paints what was typed.
+TEST_F(HostViewTest, AHiddenEditLeavesItsTextVisible) {
+  win.showPage(PageId::Connect);
+  TextField& field = *all<TextField>(win.root()).at(0);
+  const std::filesystem::path png = std::filesystem::temp_directory_path() / L"ed_host_field_test.png";
+  const auto rendered = [&](const wchar_t* text) {
+    field.setText(text);
+    EXPECT_TRUE(win.renderToPng(png.wstring()));
+    std::ifstream file(png, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(file), {});
+  };
+  EXPECT_TRUE(rendered(L"10.0.0.1") == rendered(L"192.168.100.200"));  // the EDIT is on top
+  win.setOverlay(std::make_unique<Widget>());  // a layer that paints nothing over it
+  EXPECT_TRUE(rendered(L"10.0.0.1") != rendered(L"192.168.100.200"));
+  // Cut off at the edge of the field: what would be beyond it makes no difference.
+  const std::wstring tooLong(60, L'8');
+  EXPECT_TRUE(rendered((tooLong + L"1").c_str()) == rendered((tooLong + L"2222").c_str()));
+  std::error_code ignored;
+  std::filesystem::remove(png, ignored);
+}
+
+// ------------------------------------------------------------------------------ radar
+TEST(Radar, ASpeckGlowsAfterTheEdgePassesAndFades) {
+  const Point right{316, 216};  // at 3 o'clock: the edge, at 46 degrees in the still picture, is there after 44
+  for (const Point speck : kRadarSpecks) EXPECT_EQ(speckGlow(0, speck), 0.0f);
+  EXPECT_EQ(speckGlow(43.9, right), 0.0f);
+  EXPECT_NEAR(speckGlow(44.001, right), 1.0f, 0.001f);
+  EXPECT_GT(speckGlow(60, right), speckGlow(80, right));
+  EXPECT_GT(speckGlow(80, right), 0.0f);
+  EXPECT_EQ(speckGlow(105, right), 0.0f);
+  EXPECT_NEAR(speckGlow(360 * 3 + 44.001, right), 1.0f, 0.001f);
+  // Just before 12 o'clock the edge of the still picture has passed it, but not in this run.
+  const Point passed{191, 67};
+  EXPECT_EQ(speckGlow(1, passed), 0.0f);
+  EXPECT_GT(speckGlow(320, passed), 0.0f);
+}
+
+TEST(Radar, TheGlowSitsOnItsSpeckInAnyWindow) {
+  // Of the speck at (367, 282) of the picture, 151 right of and 66 below its centre.
+  const struct {
+    Size window;
+    Point at;
+  } cases[] = {{{896, 560}, {392.0f, 374.0f}}, {{896, 485}, {371.8f, 323.9f}},
+               {{853, 453}, {342.2f, 302.5f}}, {{780, 416}, {296.7f, 277.8f}}};
+  for (const auto& c : cases) {
+    const Point at = speckPlace(c.window, kRadarSpecks[1]);
+    EXPECT_NEAR(at.x, c.at.x, 0.1f) << c.window.w << "x" << c.window.h;
+    EXPECT_NEAR(at.y, c.at.y, 0.1f) << c.window.w << "x" << c.window.h;
+  }
+}
+
+// The test's window is never shown: what the sweep asks about it is set here.
+class RadarWindow : public HostWindow {
+ public:
+  using HostWindow::HostWindow;
+  bool shown = true, animations = true;
+  void paint() { SendMessageW(hwnd(), WM_PAINT, 0, 0); }
+  // Runs the message loop (the sweep's timer) for that long.
+  void run(DWORD ms) {
+    const ULONGLONG end = GetTickCount64() + ms;
+    while (GetTickCount64() < end) {
+      MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
+      MSG msg;
+      while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+    }
+  }
+
+ protected:
+  bool onScreen() const override { return shown; }
+  bool animationsOn() const override { return animations; }
+};
+
+struct RadarTest : ::testing::Test {
+  RadarTest() : win(vm) {
+    EXPECT_TRUE(win.create(GetModuleHandleW(nullptr)));
+    vm.onChanged = [this] { win.onModelChanged(); };
+    win.showPage(PageId::Connect);
+    win.paint();
+  }
+  FakeViewModel vm;
+  RadarWindow win;
+};
+
+TEST_F(RadarTest, TurnsOnlyOnAddScreen) {
+  EXPECT_TRUE(win.radarRunning());
+  win.run(150);
+  win.paint();
+  EXPECT_GT(win.radarSwept(), 5.0);
+  win.showPage(PageId::Screens);
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  win.showPage(PageId::Connect);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+}
+
+TEST_F(RadarTest, AStallDoesNotMakeItJump) {
+  const double before = win.radarSwept();
+  Sleep(500);  // no messages, as with a busy UI thread
+  win.paint();
+  EXPECT_LE(win.radarSwept() - before, 0.1 * kRadarDegreesPerSecond + 0.001);
+}
+
+TEST_F(RadarTest, StopsUnderADialog) {
+  vm.pair = {true, L"客厅电视"};
+  win.onModelChanged();
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  vm.closePairDialog();
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+  win.openSettings();
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  SendMessageW(win.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+}
+
+TEST_F(RadarTest, AHiddenWindowStopsItAndItResumesWhereItWas) {
+  win.run(100);
+  win.shown = false;
+  win.run(100);  // no paint: the timer notices
+  EXPECT_FALSE(win.radarRunning());
+  const double held = win.radarSwept();
+  win.run(300);
+  win.shown = true;
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+  EXPECT_EQ(win.radarSwept(), held);
+}
+
+TEST_F(RadarTest, StandsStillWithoutAnimations) {
+  win.run(100);
+  win.animations = false;
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  EXPECT_EQ(win.radarSwept(), 0.0);
+  win.animations = true;
+  SendMessageW(win.hwnd(), WM_SETTINGCHANGE, SPI_SETCLIENTAREAANIMATION, 0);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+}
+
+// ------------------------------------------------------------------------------ layout
+bool overlap(const Rect& a, const Rect& b) {
+  return a.x < b.right() - 0.5f && b.x < a.right() - 0.5f && a.y < b.bottom() - 0.5f && b.y < a.bottom() - 0.5f;
+}
+
+// Visible widgets stay within their parents (up and down except in a list that really scrolls), siblings do not
+// overlap, texts fit their boxes.
+void checkLayout(Widget& w) {
+  std::vector<Widget*> shown;
+  for (const auto& c : w.children())
+    if (c->visible()) shown.push_back(c.get());
+  const auto* page = dynamic_cast<Page*>(&w);
+  const bool scrolls = page && page->contentHeight() > page->bounds.h + 0.5f;
+  for (std::size_t i = 0; i < shown.size(); ++i) {
+    const Rect& r = shown[i]->bounds;
+    EXPECT_GT(r.w, 0.0f);
+    EXPECT_GE(r.h, 0.0f);
+    EXPECT_GE(r.x, w.bounds.x - 0.5f) << r.x << "," << r.y;
+    EXPECT_LE(r.right(), w.bounds.right() + 0.5f) << r.x << "," << r.y << " " << r.w;
+    if (!scrolls) {
+      EXPECT_GE(r.y, w.bounds.y - 0.5f) << r.x << "," << r.y;
+      EXPECT_LE(r.bottom(), w.bounds.bottom() + 0.5f) << r.x << "," << r.y << " " << r.h;
+    }
+    for (std::size_t j = i + 1; j < shown.size(); ++j)
+      EXPECT_FALSE(overlap(r, shown[j]->bounds)) << "overlap at " << r.x << "," << r.y;
+    if (const auto* label = dynamic_cast<Label*>(shown[i])) {
+      const Size size = measureText(label->text, label->style, label->style.wrap ? r.w : 1.0e6f);
+      EXPECT_LE(size.h, r.h + 1);
+      if (!label->style.ellipsis) EXPECT_LE(size.w, r.w + 1);
+    }
+    checkLayout(*shown[i]);
+  }
+}
+
+TEST(HostLayout, LongNamesAndManyScreensInAnySize) {
+  const std::filesystem::path png = std::filesystem::temp_directory_path() / L"ed_host_view_test.png";
+  for (const int count : {0, 2, 12})
+    for (const Size size : {Size{896, 560}, Size{853, 453}, Size{822, 480}, Size{780, 416}, Size{768, 408}}) {
+      SCOPED_TRACE(testing::Message() << count << " screens, " << size.w << "x" << size.h);
+      FakeViewModel vm({.state = L"error", .driver = L"missing", .allNearby = true});
+      const ScreenInfo sample = vm.list[1];
+      vm.list.clear();
+      for (int i = 0; i < count; ++i) {
+        ScreenInfo s = sample;
+        s.id = i + 1;
+        s.name = std::wstring(60, L'屏');
+        s.typeLabel = std::wstring(60, L'W');
+        s.removable = true;
+        vm.list.push_back(s);
+      }
+      HostWindow win(vm);
+      win.setRenderSize(size.w, size.h);
+      for (const PageId page : {PageId::Screens, PageId::Arrange, PageId::Connect}) {
+        SCOPED_TRACE(static_cast<int>(page));
+        win.showPage(page);
+        ASSERT_TRUE(win.renderToPng(png.wstring()));
+        if (page == PageId::Screens) {
+          EXPECT_NE(label(win.root(), L"还差一步：安装扩展屏组件"), nullptr);
+        }
+        checkLayout(win.root());
+      }
+      win.showPage(PageId::Screens);
+      win.openSettings();
+      for (int dialog = 0; dialog < 2; ++dialog) {
+        if (dialog == 1) {
+          if (!count) break;
+          win.openScreen(1);
+          win.setPendingMbps(14);
+        }
+        ASSERT_TRUE(win.renderToPng(png.wstring()));
+        Widget& layer = *win.topOverlay();
+        checkLayout(layer);
+        // The buttons are inside the window, below the title bar.
+        std::vector<Widget*> must;
+        for (auto* c : all<cosmos::CloseButton>(layer)) must.push_back(c);
+        for (const wchar_t* text : {L"完成", L"取消", L"应用更改"})
+          for (Button* b : buttons(layer, text)) must.push_back(b);
+        EXPECT_GE(must.size(), 2u);
+        for (const Widget* w : must) {
+          EXPECT_GE(w->bounds.y, theme::titleBarHeight);
+          EXPECT_LE(w->bounds.bottom(), size.h);
+        }
+      }
+    }
+  std::error_code ignored;
+  std::filesystem::remove(png, ignored);
+}
+
+}  // namespace
+}  // namespace ed::host

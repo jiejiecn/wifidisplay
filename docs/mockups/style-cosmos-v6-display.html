@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>无线扩展屏 · 显示端 v6 · 星轨</title>
+<!-- 场景图形取自 v4/flows/screen-journey.html。#pairing 等只显示一屏；#art 只输出插图（透明底），即 display-windows/res/orbit.png -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:transparent;font-family:'Segoe UI','Microsoft YaHei UI',sans-serif}
+#all{display:grid;grid-template-columns:896px 896px;gap:56px 32px;padding:32px;background:#e9edf2;width:1888px}
+#all figure{margin:0}#all figcaption{font-size:15px;font-weight:700;margin-bottom:10px;color:#22252c}
+.app{--ink:#f5f9ff;--sub:#a1acc3;--hint:#aab6d1;--dim:#728097;--lit:#54f4d4;--accent:#7cffe3;--onaccent:#06271f;--warn:#ffc091;--danger:#ff9c94;
+ --line:#ffffff26;--soft:#ffffff0b;--glass:#0c1729;
+ position:relative;width:896px;height:560px;overflow:hidden;color:var(--ink);font-size:13px;line-height:1.4;user-select:none;
+ background:radial-gradient(ellipse 47% 74% at 24% 47%,#142a48,transparent),linear-gradient(126deg,#080f1e,#0c1121 66%,#0d1322)}
+.app svg{flex:none;display:block}.frame{position:absolute;inset:0;border:1px solid #ffffff1f;pointer-events:none;z-index:9}
+.bar{position:absolute;left:0;right:0;top:0;height:56px;z-index:2}.bar img{position:absolute;left:24px;top:16px;width:24px;height:24px}
+.bar b{position:absolute;left:58px;top:0;line-height:56px;font-size:15px}
+.cap{position:absolute;top:1px;width:46px;height:40px;display:grid;place-items:center;color:#c3cbd9}
+.art{position:absolute;left:-11px;top:39px;width:484px;height:500px}
+.col{position:absolute;left:495px;width:355px}
+.head{top:68px;height:40px}.head svg{position:absolute;left:0;top:8px;color:var(--lit)}
+.head .nm{position:absolute;left:36px;top:0;font-size:16px;font-weight:700;line-height:22px;color:var(--ink)}
+.head .st{position:absolute;left:36px;top:23px;font-size:12px;line-height:16px;color:var(--hint);padding-left:14px}
+.head .st:before{content:'';position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.head .on{color:var(--lit)}.head .on:before{background:var(--lit);box-shadow:0 0 10px #54f4d477}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:17px;height:34px;padding:0 16px;font-size:13px;background:var(--soft);border:1px solid var(--line);color:var(--ink);white-space:nowrap}
+.btn.go{background:var(--accent);border:0;color:var(--onaccent);font-weight:700}.btn.bad{color:var(--danger);border-color:#ff9c9459}
+.btn svg{color:inherit;position:static!important}.head .btn{position:absolute;right:0;top:3px}
+.mid{top:120px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.mid h2{margin:0;font-size:28px;line-height:38px;font-weight:700}.mid p{margin:8px 0 0;font-size:14px;line-height:23px;color:var(--sub)}
+.code{display:flex;gap:22px;margin:12px 0 8px -3px;font:600 66px/80px 'Segoe UI';letter-spacing:4px;color:#87ffe6;text-shadow:0 0 30px #40ffca30}
+.count{display:flex;align-items:center;gap:8px;height:30px;width:100%;font-size:12.5px;color:var(--sub)}.count b{color:var(--ink)}
+.ghost{margin-left:auto;display:flex;align-items:center;gap:7px;color:#cfdaeb;font-size:13px}
+.addr{margin-top:20px;font-size:12.5px;line-height:18px;color:var(--sub)}.addr b{display:block;font:600 15px/22px Consolas;color:var(--ink)}.addr.big{margin-top:24px}.addr.big b{font-size:28px;line-height:38px}
+.mid .go{height:44px;border-radius:22px;padding:0 28px;font-size:15px;margin-top:28px}
+.foot{top:478px;height:58px;border-top:1px solid #b6ceff20}.foot>svg{position:absolute;left:0;top:19px;color:var(--hint)}
+.foot .nm{position:absolute;left:36px;top:12px;font-size:14px;font-weight:700;line-height:20px;display:flex;gap:7px;align-items:center}
+.foot .tag{font-size:10.5px;font-weight:400;line-height:15px;padding:0 7px;border-radius:9px;color:var(--lit);background:#54f4d41a;border:1px solid #54f4d440}
+.foot .sb{position:absolute;left:36px;top:33px;font-size:12px;line-height:16px;color:var(--sub)}.foot .btn{position:absolute;right:0;top:14px;height:32px;font-size:12px}
+.shade{position:absolute;inset:0;background:#05102299;z-index:3}
+.dlg{position:absolute;left:218px;top:56px;width:460px;height:448px;border-radius:22px;background:#0f1a2d;border:1px solid #ffffff36;box-shadow:0 20px 60px #02071980;overflow:hidden}
+.dlg h3{position:absolute;left:20px;top:0;margin:0;line-height:48px;font-size:16px}.dlg>svg{position:absolute;right:18px;top:17px;color:#c3cbd9}
+.dlg h4{position:absolute;left:20px;margin:0;font-size:11.5px;line-height:16px;color:var(--lit)}
+.r{position:absolute;left:20px;right:20px;height:37px;border-top:1px solid #b6ceff20}.r.f{border:0}.r>svg{position:absolute;left:0;top:10px;color:var(--hint)}
+.r span{position:absolute;left:26px;top:3px;font-size:12.5px;line-height:17px}.r i{position:absolute;left:26px;top:19px;font:11px/15px 'Segoe UI','Microsoft YaHei UI';color:#8793ab}.r span.one{top:10px}
+.tg{position:absolute;right:0;top:8px;width:36px;height:20px;border-radius:10px;background:var(--accent)}.tg:after{content:'';position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--onaccent)}
+.tg.off{background:#ffffff1f;border:1px solid #ffffff33}.tg.off:after{right:auto;left:2px;top:2px;background:#aab6d1}
+.dd{position:absolute;right:0;top:4px;height:28px;border-radius:9px;background:#ffffff0f;border:1px solid var(--line);font-size:12px;line-height:26px;padding:0 28px 0 10px}.dd svg{position:absolute;right:8px;top:7px;color:var(--hint)}
+.ft{position:absolute;left:0;right:0;bottom:0;height:52px;background:#ffffff08;border-top:1px solid #b6ceff20;color:#8793ab;font-size:11.5px;line-height:52px;padding-left:20px}.ft .btn{position:absolute;right:20px;top:9px;height:32px;padding:0 20px}
+.ask{position:absolute;left:268px;top:203px;width:360px;height:154px;border-radius:22px;background:#0f1a2d;border:1px solid #ffffff36;box-shadow:0 20px 60px #02071980;padding:18px 20px}
+.ask h3{margin:0;font-size:16px;line-height:22px}.ask p{margin:8px 0 18px;font-size:12.5px;line-height:19px;color:var(--sub)}.ask div{display:flex;justify-content:flex-end;gap:8px}.ask .btn{height:32px}
+canvas{position:absolute;inset:0;width:896px;height:560px}
+.gl{position:absolute;background:#0b1625db;border:1px solid #ffffff38;color:#f5f9ff;border-radius:13px;height:26px;line-height:24px;font-size:11.5px;padding:0 11px}
+.dbg{position:absolute;left:12px;top:12px;width:316px;height:152px;border-radius:14px;background:#0b1625e0;border:1px solid #ffffff38;color:#c6d1e6;font-size:11px}
+.dbg>*{position:absolute;white-space:nowrap}.dbg .t{height:40px;top:101px;width:68px;border-radius:9px;background:#ffffff12;border:1px solid #ffffff1f;padding:3px 6px;font-size:10.5px;line-height:15px}.dbg .t b{display:block;font:700 12.5px/17px Consolas;color:#fff}.dbg .t small{font:10.5px Consolas;color:#c6d1e6}
+</style></head><body><script>
+function hologram(){
+  const waves=Array.from({length:64},(_,index)=>`<path d="M-10 ${55+index*1.48}C60 ${136+index*.24} 161 ${-26+index*2.4} 242 ${31+index*1.74}"/>`).join('');
+  const paths=Array.from({length:3},(_,index)=>`<ellipse cx="244" cy="256" rx="${165+index*29}" ry="${165+index*29}" fill="none" stroke="#93cef4" stroke-opacity="${.15-index*.045}" stroke-width=".9"/>`).join('');
+  const dust=Array.from({length:126},(_,index)=>`<circle cx="${236+Math.cos(index*7)*Math.sqrt(index)*19}" cy="${252+Math.sin(index*7)*Math.sqrt(index)*19}" r="${.4+(index%4)*.16}" fill="#b7efff" opacity="${.14+index%6*.073}"/>`).join('');
+  const panel=(tone,transform)=>`<g transform="${transform}">
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" filter="url(#halo)" opacity=".54"/>
+    <rect x="-4" y="2" width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" opacity=".7"/>
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" stroke-width="2"/>
+    <rect x="4" y="4" width="218" height="138" rx="14" fill="url(#sheen)" stroke="#ffffff" stroke-opacity=".25"/>
+    <g clip-path="url(#face)" fill="none" stroke="url(#${tone}Edge)" opacity=".48" stroke-width=".6">${waves}</g>
+    <path d="M17 1H110M225 34V17Q225 1 209 1H180" fill="none" stroke="url(#spark)" stroke-width="2.4"/>
+  </g>`;
+  return `<svg class="art" viewBox="0 0 484 500" aria-hidden="true"><defs>
+  <linearGradient id="indigo" x2="1" y2="1"><stop stop-color="#b7baff"/><stop offset=".28" stop-color="#6768ef"/><stop offset=".7" stop-color="#28348f"/><stop offset="1" stop-color="#0c1238"/></linearGradient>
+  <linearGradient id="aqua" x2=".8" y2="1"><stop stop-color="#e0fffa" stop-opacity=".9"/><stop offset=".26" stop-color="#43e5e6" stop-opacity=".86"/><stop offset=".63" stop-color="#127da0" stop-opacity=".86"/><stop offset="1" stop-color="#10294c" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="indigoEdge" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#afaaff"/><stop offset=".78" stop-color="#706bff"/><stop offset="1" stop-color="#c1c5ff"/></linearGradient>
+  <linearGradient id="aquaEdge" x2=".7" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="#89fff0"/><stop offset=".8" stop-color="#3db9dd"/><stop offset="1" stop-color="#d5fffc"/></linearGradient>
+  <linearGradient id="sheen" x2="1" y2=".3"><stop stop-color="white" stop-opacity=".27"/><stop offset=".48" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="spark"><stop stop-color="white" stop-opacity="0"/><stop offset=".3" stop-color="white"/><stop offset=".6" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+  <clipPath id="face"><rect x="1" y="1" width="224" height="144" rx="16"/></clipPath>
+  <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="25"/></filter>
+  <filter id="point" x="-600%" y="-600%" width="1300%" height="1300%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  ${paths}${dust}<ellipse cx="244" cy="256" rx="193" ry="193" fill="none" stroke="#9eefff" stroke-dasharray="1 13" opacity=".54"/>
+  ${[[86,135,'#a9a1ff'],[399,310,'#79ffec'],[351,130,'#e6d7ff'],[126,371,'#7fffee']].map(([left,top,color])=>`<circle cx="${left}" cy="${top}" r="5" fill="${color}" filter="url(#point)"/><circle cx="${left}" cy="${top}" r="2.5" fill="${color}"/>`).join('')}
+  ${panel('indigo','matrix(.94 -.27 0 1 96 177)')}${panel('aqua','matrix(.94 -.27 0 1 173 243)')}
+  </svg>`;
+}
+
+
+function landscape(canvas,dark){
+  const context=canvas.getContext('2d');
+  context.scale(2,2);
+  let seed=12354;
+  const roll=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  function gradient(top,bottom,colors){
+    const ramp=context.createLinearGradient(0,top,0,bottom);
+    colors.forEach((color,index)=>ramp.addColorStop(index/(colors.length-1),color));return ramp;
+  }
+  context.fillStyle=gradient(0,350,dark?['#070f35','#183c78','#4c6fa4','#c197be','#ffbdac']:['#819cb9','#d7c9c1','#ffcf9f','#ffb580','#ff9f72']);
+  context.fillRect(0,0,896,560);
+  const sun=dark?586:570;
+  const skyGlow=context.createRadialGradient(sun,207,29,sun,207,267);
+  skyGlow.addColorStop(0,dark?'#fffdea73':'#fffadae0');skyGlow.addColorStop(1,'#fff1bd00');
+  context.fillStyle=skyGlow;context.fillRect(0,0,896,490);
+  if(dark){
+    for(let star=0;star<1250;star++){
+      context.fillStyle=`rgba(245,250,255,${roll()**2*.85})`;
+      context.beginPath();context.arc(roll()*896,roll()*238,roll()**3*.8+.18,0,Math.PI*2);context.fill();
+    }
+    for(let line=0;line<185;line++){
+      context.beginPath();context.moveTo(-30,20+line*.4);context.bezierCurveTo(212,181-line*.88,281,27+line*1.1,485,90-line*.6);context.bezierCurveTo(654,119-line*1.6,701,218-line*1.7,925,36-line*.55);
+      context.strokeStyle=`rgba(91,255,230,${.09*Math.exp(-line/45)})`;context.lineWidth=2;context.stroke();
+    }
+  }
+  context.fillStyle=dark?'#fffaf2':'#fff9da';context.beginPath();context.arc(sun,207,dark?29:49,0,Math.PI*2);context.fill();
+  const distant=dark?['#a484a9','#726994','#3c527c','#293c68','#122346','#081833']:['#e99771','#c86849','#9f4438','#793536','#442537','#221c30'];
+  const outlines=[
+    [172,178,206,238,176,205,244,211,237,249,207,150,170,135,155],
+    [80,148,218,186,227,251,231,270,273,282,249,206,173,215,176],
+    [167,207,234,241,253,283,277,299,288,305,287,253,235,217,170],
+    [232,251,217,275,284,307,315,315,317,328,315,282,259,218,237],
+    [263,285,303,322,324,334,339,342,344,348,340,312,289,274,248],
+    [282,324,335,353,355,357,360,360,360,357,351,345,332,321,292]
+  ];
+  const ridge=(heights,layer)=>{
+    const noise=Array.from({length:12},()=>roll()*13);
+    const levels=Array.from({length:1793},(_,index)=>{
+      const position=index/128,part=Math.min(13,Math.floor(position));
+      const center=heights[part]+(position-part)*(heights[part+1]-heights[part]);
+      const shift=noise.reduce((total,phase,octave)=>total+Math.sin(index*.044*1.92**octave+phase)*(.58**octave),0);
+      return center+shift*Math.min(1,(360-center)/38)*(layer<3?8:4);
+    });
+    context.beginPath();context.moveTo(0,360);levels.forEach((level,index)=>context.lineTo(index*.5,level));context.lineTo(896,360);context.closePath();
+    context.fillStyle=gradient(182,360,[distant[layer],distant[layer],layer<4?(dark?'#9f88af':'#ffb078'):distant[layer]]);context.fill();
+    if(layer<3)return;
+    for(let tree=0;tree<1700;tree++){
+      const point=roll()*896,ground=levels[Math.floor(point*2)];
+      const height=(roll()**2*16+1)*(layer-2)*Math.min(1,(360-ground)/85);
+      context.beginPath();context.moveTo(point,ground-height);
+      for(const sign of [1,-1]){
+        context.moveTo(point,ground-height);
+        for(let branch=1;branch<9;branch++){
+          context.lineTo(point+sign*height*(.055+.007*branch),ground-height*(1-branch/8));
+          context.lineTo(point+sign*height*.018,ground-height*(1-(branch-.6)/8));
+        }
+        context.lineTo(point,ground+1);context.closePath();
+      }
+      context.fill();
+    }
+  };
+  outlines.forEach(ridge);
+  for(let offset=0;offset<400;offset++){
+    const jitter=(roll()-.5)*(6+offset*.068);
+    context.drawImage(canvas,0,Math.round(716-offset*.96),1792,2,jitter-12,360+offset/2,920,.7);
+    context.fillStyle=`rgba(${dark?'42,74,134':'255,134,92'},${.08+roll()*.17})`;context.fillRect(0,360+offset/2,896,.5);
+    if(roll()>.28){context.fillStyle=`rgba(255,235,189,${roll()*.45})`;context.fillRect(sun-3+(roll()-.5)*(20+offset*.28),360+offset/2,roll()*(offset*.065+9),.55)}
+  }
+  context.fillStyle=gradient(365,560,['#11152600',dark?'#05142db0':'#371c3759']);context.fillRect(0,365,896,200);
+  context.fillStyle=dark?'#071328':'#251a26';context.beginPath();context.moveTo(0,417);context.bezierCurveTo(178,477,137,437,286,517);context.lineTo(411,560);context.lineTo(0,560);context.fill();
+  for(let tree=0;tree<79;tree++){
+    const left=roll()*305,ground=435+left*.27+roll()*24,height=(320-left)*(.06+roll()**2*.53);
+    for(let level=0;level<28;level++){
+      const base=ground-height+level*height/28,width=(level/28+.16)*height*(.07+roll()*.11);
+      context.beginPath();context.moveTo(left,base-height*.13);context.lineTo(left+width,base);context.lineTo(left,base-height*.012);context.lineTo(left-width,base+roll()*4);context.fill();
+    }
+  }
+}
+
+
+const P={tv:'M4 4.5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2v-10q0-2 2-2ZM8 22h8M12 18.5V22',laptop:'M5 5h14q1 0 1 1v10H4V6q0-1 1-1ZM2 19h20',refresh:'M20 10a8 8 0 0 0-13.7-3.7L3.5 9M3.5 3.5V9H9m-5 5a8 8 0 0 0 13.7 3.7l2.8-2.7m0 5.5V15H15',min:'M3 12h18',close:'M4 4l16 16M20 4 4 20',
+sliders:'M3 8h10M19 8h2M3 16h2M11 16h10M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM8 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',win:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Z',twin:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 9h18',trend:'M3 16l5-5 4 4 8-9',chip:'M5 4h14q1 0 1 1v14q0 1-1 1H5q-1 0-1-1V5q0-1 1-1ZM9 9h6v6H9Z',play:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM10 9l5 3-5 3Z',power:'M12 3v9M7 6a8 8 0 1 0 10 0',clock:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',lines:'M4 7h16M4 12h16M4 17h10',down:'M6 9l6 6 6-6'};
+const ic=(k,s=18,w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[k]}"/></svg>`;
+const bar=`<div class="bar"><img src="data:image/png;base64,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"><b>无线扩展屏</b><div class="cap" style="right:47px">${ic('min',13,1.6)}</div><div class="cap" style="right:1px">${ic('close',13,1.6)}</div></div>`;
+const head=(t,on)=>`<div class="col head">${ic('tv',24)}<div class="nm">客厅电视</div><div class="st ${on?'on':''}">${t}</div><div class="btn">${ic('sliders',15)}设置</div></div>`;
+const foot=s=>`<div class="col foot">${ic('laptop',22)}<div class="nm">书房电脑<span class="tag">已记住</span></div><div class="sb">${s}</div><div class="btn bad">取消配对</div></div>`;
+const main=(h,f,body)=>bar+hologram()+h+`<div class="col mid" style="height:${f?350:420}px">${body}</div>`+(f||'');
+const ring=`<svg width="20" height="20" viewBox="0 0 36 36" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="18" cy="18" r="15" stroke="#ffffff24"/><circle cx="18" cy="18" r="15" stroke="#7cffe3" stroke-dasharray="80 95" transform="rotate(-90 18 18)"/></svg>`;
+const waiting=main(head('等待连接'),foot('上次连接 1 小时 24 分前'),`<h2>等待“书房电脑”连接</h2><p>在那台电脑上打开「无线扩展屏」就能连接</p><div class="addr big">找不到这台屏幕？在电脑上手动输入地址<b>192.168.1.23</b></div>`);
+const row=(y,i,t,s,c,f)=>`<div class="r ${f?'f':''}" style="top:${y}px">${ic(i,16)}<span class="${s?'':'one'}">${t}</span>${s?`<i>${s}</i>`:''}${c}</div>`;
+const tg=v=>`<div class="tg ${v?'':'off'}"></div>`,dd=t=>`<div class="dd">${t}${ic('down',13,2)}</div>`;
+const settings=`<div class="shade"><div class="dlg"><h3>设置</h3>${ic('close',14,2)}<h4 style="top:48px">画面</h4>`+
+row(64,'win','全屏显示','连接后铺满整个屏幕',tg(1),1)+row(101,'twin','垂直同步','防止画面撕裂，延迟会略有增加',tg(1))+row(138,'trend','显示调试信息','在画面角落显示延迟、网速等信息',tg(1))+row(175,'chip','使用显卡','',dd('自动选择'))+row(212,'play','解码器','',dd('自动（推荐）'))+
+`<h4 style="top:258px">启动与连接</h4>`+row(274,'power','开机自动启动','打开电视后自动启动本软件',tg(0),1)+row(311,'clock','自动连接','开机后自动连上已配对的电脑',tg(1))+row(348,'lines','设备名称','',dd('客厅电视'))+`<div class="ft">修改后立即生效 · 版本 0.2.6<div class="btn go">完成</div></div></div></div>`;
+const tile=(i,k,v,u)=>`<div class="t" style="left:${12+i*74}px">${k}<b>${v}<small> ${u}</small></b></div>`;
+const S={
+pairing:['01 配对',main(head('等待连接'),'',`<h2>在电脑上输入配对码</h2><p>在电脑上打开「无线扩展屏」，点「添加屏幕」，选择“客厅电视”，再输入这 6 位数字</p><div class="code"><span>482</span><span>913</span></div><div class="count">${ring}<span><b>118</b> 秒后更换 · 已试 0 / 5 次</span><span class="ghost">${ic('refresh',15)}换一组数字</span></div><div class="addr">找不到这台屏幕？在电脑上手动输入地址<b>192.168.1.23</b></div>`)],
+waiting:['02 等待连接',waiting],
+connected:['03 已连接',main(head('已连接',1),foot('已连接 · 192.168.1.10'),`<h2>电脑已连接</h2><p>“书房电脑”正在使用这台屏幕</p><div class="btn go">返回画面</div>`)],
+settings:['04 设置',waiting+settings],
+unpair:['05 取消配对',waiting+`<div class="shade"><div class="ask"><h3>取消与“书房电脑”的配对？</h3><p>取消后，这台电脑需要重新输入配对码才能连接。</p><div><span class="btn">取消</span><span class="btn bad">确定取消配对</span></div></div></div>`],
+runtime:['06 画面（窗口，叠加层）',`<canvas width="1792" height="1120"></canvas><div class="gl" style="right:12px;top:12px">1920×1080 · 60 帧/秒 · 10.0 Mbps</div><div class="gl" style="right:12px;bottom:12px;font-size:11px;color:#c6d1e6">按 Esc 返回主界面 · 按 F1 显示/隐藏调试信息</div><div class="dbg"><b style="left:12px;top:10px;font-size:11.5px;color:#7cffe3">调试信息 · 书房电脑</b><span style="right:12px;top:11px">按 F1 隐藏</span><span style="left:12px;top:24px;font:700 24px/34px Consolas;color:#fff">46<small style="font:12px 'Segoe UI','Microsoft YaHei UI';color:#c6d1e6"> ms 画面延迟</small></span><b style="right:12px;top:36px;font-size:11.5px;color:#54f4d4">● 连接良好</b><span style="left:12px;top:63px;width:290px;height:6px;border-radius:3px;background:linear-gradient(90deg,#8988ff 39%,#ffc091 39% 65%,#54f4d4 65%)"></span><span style="left:12px;top:78px"><b style="color:#8988ff">■</b> 电脑处理 18 ms&ensp;<b style="color:#ffc091">■</b> 网络传输 12 ms&ensp;<b style="color:#54f4d4">■</b> 屏幕显示 16 ms</span>${tile(0,'网络波动','2.1','ms')}${tile(1,'网速','9.8','Mbps')}${tile(2,'帧率','59.9','帧/秒')}${tile(3,'画面丢失','0.0','%')}</div>`]};
+const one=location.hash.slice(1),app=k=>`<div class="app">${S[k][1]}<div class="frame"></div></div>`;
+if(one==='art'){document.body.innerHTML=hologram();document.querySelector('.art').style.cssText='position:absolute;left:0;top:0'}
+else if(S[one])document.body.innerHTML=app(one);
+else document.body.innerHTML='<div id="all">'+Object.keys(S).map(k=>`<figure><figcaption>${S[k][0]}</figcaption>${app(k)}</figure>`).join('')+'</div>';
+document.querySelectorAll('canvas').forEach(c=>landscape(c,true));
+</script></body></html>

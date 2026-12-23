@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The two views of the Display window: main / pairing (mockups v5) and runtime (mockup 04).
+// The two views of the Display window: main / pairing and runtime (mockups v6).
 #pragma once
 #include <cstdint>
 #include <functional>

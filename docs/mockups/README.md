@@ -1,5 +1,6 @@
 # UI 效果图（docs/mockups）
 
+当前参考：Windows 电脑端见 [v7/](v7/)、显示端见 [v6/](v6/)（均为「星轨」），Android 见 [android/](android/)。早期 A/B/C 方案归档在 [archive/](archive/)，[v3/](v3/)（浅色紧凑版）与 v5 已被取代，[v4/](v4/) 为后续视觉探索。仓库保留原型源文件和单张预览；本地导出的 ZIP 放在 `dist/mockups/`，不纳入版本控制。
 当前参考：Windows 电脑端见 [v3/](v3/)，macOS 电脑端用「02 星轨」，见 [v4/macos-host.md](v4/macos-host.md)，Windows 显示端的配对与设置见 [v5/](v5/)，Android 见 [android/](android/)。早期 A/B/C 方案归档在 [archive/](archive/)，[v4/](v4/) 为后续视觉探索。仓库保留原型源文件和单张预览；本地导出的 ZIP 放在 `dist/mockups/`，不纳入版本控制。
 
 三种风格的 Host / Display 客户端效果图，均适配 Windows Fluent 视觉语言，简约、带科技感。每张图包含 4 个界面：
@@ -18,7 +19,7 @@
 | A | Fluent Dark | Windows 11 深色 Mica、蓝色强调 `#60CDFF`、圆角卡片 | [style-a-fluent-dark.html](archive/style-a-fluent-dark.html) | [style-a-fluent-dark.png](archive/style-a-fluent-dark.png) |
 | B | Neon HUD | 碳黑底、量子青 `#2DE2E6` 霓虹、网格、等宽数据、直角边框 | [style-b-neon-hud.html](archive/style-b-neon-hud.html) | [style-b-neon-hud.png](archive/style-b-neon-hud.png) |
 | C | Fluent Light | Windows 11 浅色、白卡片、细分割线、`#0F6CBD` 强调 | [style-c-fluent-light.html](archive/style-c-fluent-light.html) | [style-c-fluent-light.png](archive/style-c-fluent-light.png) |
-| **C v3** | **Fluent Light · 紧凑版（当前基准）** | 沿用 C v2 的配色与文案，窗口宽高各缩小 30%：1280×800 → **896×560**（16:10 不变）；字号不随之等比缩小（最小 10.5px），靠重排布局节省空间 | [style-c-fluent-light-v3.html](style-c-fluent-light-v3.html) | [style-c-fluent-light-v3.png](style-c-fluent-light-v3.png) |
+| C v3 | Fluent Light · 紧凑版（已被星轨取代） | 沿用 C v2 的配色与文案，窗口宽高各缩小 30%：1280×800 → **896×560**（16:10 不变）；字号不随之等比缩小（最小 10.5px），靠重排布局节省空间 | [style-c-fluent-light-v3.html](style-c-fluent-light-v3.html) | [style-c-fluent-light-v3.png](style-c-fluent-light-v3.png) |
 | C v2 | Fluent Light · 简洁版（文案与配色来源） | 在 C 基础上进一步精简：面向普通用户，界面只用「屏幕 / 连接 / 配对 / 延迟 / 网速 / 帧」等日常用语，编码器、GPU、加密、端口等高级项收进「更多设置」 | [style-c-fluent-light-v2.html](style-c-fluent-light-v2.html) | [style-c-fluent-light-v2.png](style-c-fluent-light-v2.png) |
 
 ### 术语简化对照（C v2 采用）
@@ -40,7 +41,7 @@
 | 正在发现同子网设备… | 正在查找附近的屏幕… |
 | 添加 Display | 添加屏幕 |
 
-电脑端导航为：屏幕 / 屏幕排列 / 连接 / 关于。逐屏验收参考图：电脑端窗口界面看 [v3/](v3/)（01、02），显示端配对与设置界面看 [v5/](v5/)（v3 的 03 已被取代，窗口化画面仍看 v3/04），全屏显示看 [v2/04](v2/04-display-fullscreen.png)。
+电脑端没有导航栏：主界面进入「添加屏幕」「调整屏幕位置」两页和「设置」、单个屏幕两个对话框。逐屏验收参考图：电脑端看 [v7/](v7/)，显示端看 [v6/](v6/)，全屏显示的画面内容看 [v2/04](v2/04-display-fullscreen.png)、叠加层配色看 v6/06。
 
 ### C v3 相对 v2 的交互调整（2026-12-22）
 
@@ -57,9 +58,51 @@
 - 显示端「显示设置」在「全屏显示」下面增加一行开关「垂直同步 · 防止画面撕裂，延迟会略有增加」；效果图未重绘（2026-12-23）。已被 v5 取代：该开关在「设置」对话框的「画面」组。
 - 两端增加系统栏图标：点「关闭」隐藏到系统栏，右键为系统原生菜单（电脑端带「显示屏」子菜单，可快速连接）；无效果图，规则见 02-architecture §3.3（2026-12-23）。
 
-### 显示端 v5：简化主界面（已确认并实现（2026-12-23））
+### 显示端 v6：星轨（当前基准（2026-12-23））
 
-总览 [style-c-fluent-light-v5-display.png](style-c-fluent-light-v5-display.png)，源文件 [style-c-fluent-light-v5-display.html](style-c-fluent-light-v5-display.html)，单张见 [v5/](v5/)（01～04）。显示端的配对与设置界面以 v5 为基准，电脑端仍以 v3 为准；全屏画面仍看 v2/04。
+总览 [style-cosmos-v6-display.png](style-cosmos-v6-display.png)，源文件 [style-cosmos-v6-display.html](style-cosmos-v6-display.html)（尺寸与颜色以其 CSS 为准），单张见 [v6/](v6/)（896×560，1:1）：[01 配对](v6/01-display-pairing.png)、[02 等待连接](v6/02-display-waiting.png)、[03 已连接](v6/03-display-connected.png)、[04 设置](v6/04-display-settings.png)、[05 取消配对](v6/05-display-unpair.png)、[06 画面叠加层](v6/06-display-runtime.png)。源自用户选定的 v4/cosmos-display.png 与 v4/flows/cosmos-03/05/07/08。电脑端见下面的 v7。
+
+与 v5 的差异：
+
+- 深色背景贯通整个窗口；标题栏高 56、无底色和分割线，24 px 图标加「无线扩展屏」（任务栏标题不变）。
+- 左侧插图，右栏依次为设备名与状态（「设置」按钮在右）、内容（左对齐、垂直居中）、已配对电脑；不再有卡片。
+- 顶部胶囊与「已联网」合并为一行状态：已连接 / 等待连接 / 未联网 / 无法连接。
+- 配对码为大号数字（无格子）；「换一个码」改为「换一组数字」；倒计时写作「118 秒后更换 · 已试 0 / 5 次」。
+- 对话框、下拉列表和画面上的叠加层改为深色。效果图 07 的「退出全屏 / 断开」按钮未做。
+
+插图 `ui-win32/res/orbit.png`（968×1000，透明底，两端共用）的重新导出：打开源文件的 `#art`，2 倍缩放、透明背景截图：
+
+```bash
+msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
+  --default-background-color=00000000 --window-size=484,500 \
+  --screenshot="<repo>/ui-win32/res/orbit.png" \
+  "file:///<repo>/docs/mockups/style-cosmos-v6-display.html#art"
+```
+
+### 电脑端 v7：星轨（当前基准）
+
+总览 [style-cosmos-v7-host.png](style-cosmos-v7-host.png)，源文件 [style-cosmos-v7-host.html](style-cosmos-v7-host.html)（尺寸与颜色以其 CSS 为准），单张见 [v7/](v7/)（896×560，1:1）：[01 我的屏幕](v7/01-host-screens.png)、[02 组件提示与出错](v7/02-host-driver.png)、[03 还没有屏幕](v7/03-host-empty.png)、[04 单个屏幕的设置](v7/04-host-screen.png)、[05 添加屏幕](v7/05-host-connect.png)、[06 配对码](v7/06-host-pair.png)、[07 调整屏幕位置](v7/07-host-arrange.png)、[08 设置](v7/08-host-settings.png)。
+
+与 v3 的差异：
+
+- 背景、标题栏和左侧插图同显示端；去掉侧栏。
+- 主界面右栏顶部是本机名称、连接状态和「设置」；每台屏幕一行，设置卡片改为「单个屏幕的设置」对话框，改动只在点「应用更改」时保存。
+- 「屏幕排列」改为「调整屏幕位置」（插图下方进入），「连接」改为「添加屏幕」（雷达插图），「关于」并入「设置」对话框。
+
+「添加屏幕」的雷达分三层（各 864×864，透明底）：源文件的 `#radar-base` → `host-windows/res/radar.png`，`#radar-sweep` → `radar-sweep.png`，`#radar-top` → `radar-top.png`；`#radar` 是合成后的整张（`05` 的静止画面）。重新导出（三个锚点各一次）：2 倍缩放、透明背景截图：
+
+```bash
+msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
+  --default-background-color=00000000 --window-size=432,432 \
+  --screenshot="<repo>/host-windows/res/radar.png" \
+  "file:///<repo>/docs/mockups/style-cosmos-v7-host.html#radar-base"
+```
+
+动画：扫描层绕圆心顺时针匀速旋转，4.5 秒一圈；亮边扫过光点时该处亮起，随后 60°（0.75 秒）内淡出。静止画面是第一帧；窗口隐藏或最小化、有对话框时暂停，Windows 关闭动画时停在静止画面。
+
+### 显示端 v5：简化主界面（2026-12-23，界面样式已被 v6 取代）
+
+总览 [style-c-fluent-light-v5-display.png](style-c-fluent-light-v5-display.png)，源文件 [style-c-fluent-light-v5-display.html](style-c-fluent-light-v5-display.html)，单张见 [v5/](v5/)（01～04）。主界面与设置的内容划分沿用至 v6。
 
 - 主界面只有配对和状态：顶部是设备名、连接状态和「设置」；中间是配对码、等待连接或已连接；配对后底部显示已配对的电脑和「取消配对」。
 - 原「显示设置」的 8 项全部移入「设置」对话框，分「画面」「启动与连接」两组，修改后立即生效；版本号也移到对话框底部。
@@ -69,7 +112,7 @@
 
 - 用户选定 [v4/identity/cosmos/](v4/identity/cosmos/)；总览 [brand-preview.png](v4/identity/cosmos/brand-preview.png)，标题栏与任务栏的用法 [desktop-preview.png](v4/identity/cosmos/desktop-preview.png)。Windows 界面仍以 C v3 为准；macOS 电脑端改用「星轨」界面（2026-12-23）。
 - 程序文件、任务栏、窗口图标：电脑端用 `computer.ico`，显示端用 `display.ico`，组件安装程序用 `app.ico`。
-- 标题栏 Logo：20×20，与各自的程序图标相同，取代蓝底「屏」字。「关于」页的大 Logo 用 `computer.ico`。
+- 标题栏 Logo：两端均为 24×24，与各自的程序图标相同，取代蓝底「屏」字。「设置」对话框「关于」的大 Logo 用 `computer.ico`。
 
 ## 重新生成 PNG
 

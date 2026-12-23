@@ -51,6 +51,7 @@ struct Pen {
 }  // namespace
 
 void drawIcon(Canvas& c, Icon icon, Point tl, float size, Color color, float strokeUnits) {
+  if (c.culled({tl.x, tl.y, size, size})) return;
   float s = size / 24.0f;
   Pen g{c, tl.x, tl.y, s, color, strokeUnits * s};
   switch (icon) {
@@ -59,14 +60,33 @@ void drawIcon(Canvas& c, Icon icon, Point tl, float size, Color color, float str
       g.line(8, 20, 16, 20);
       g.line(12, 16, 12, 20);
       break;
+    case Icon::Tv:
+      g.rrect(2, 4.5f, 20, 14, 2);
+      g.line(8, 22, 16, 22);
+      g.line(12, 18.5f, 12, 22);
+      break;
+    case Icon::Refresh:
+      g.arc(20, 10, 6.3f, 6.3f, 8, false, false);
+      g.line(6.3f, 6.3f, 3.5f, 9);
+      g.poly({{3.5f, 3.5f}, {3.5f, 9}, {9, 9}});
+      g.arc(4, 14, 17.7f, 17.7f, 8, false, false);
+      g.line(17.7f, 17.7f, 20.5f, 15);
+      g.poly({{20.5f, 20.5f}, {20.5f, 15}, {15, 15}});
+      break;
     case Icon::Arrange:
-      g.rrect(2, 5, 13, 10, 2);
-      g.rrect(16, 8, 6, 9, 1.5f);
+      g.rrect(2, 4, 13, 10, 2);
+      g.line(18, 9, 20, 9);
+      g.arc(20, 9, 22, 11, 2, false, true);
+      g.line(22, 11, 22, 18);
+      g.arc(22, 18, 20, 20, 2, false, true);
+      g.line(20, 20, 13, 20);
+      g.arc(13, 20, 11, 18, 2, false, true);
       break;
     case Icon::Wifi:
-      g.arc(5, 12, 19, 12, 10, false, true);
-      g.arc(8, 15, 16, 15, 6, false, true);
-      g.dot(12, 18.5f, 1.2f);
+      g.arc(2, 9, 22, 9, 15, false, true);
+      g.arc(5.5f, 12.5f, 18.5f, 12.5f, 10, false, true);
+      g.arc(9, 16, 15, 16, 4.5f, false, true);
+      g.dot(12, 19.5f, 1.0f);
       break;
     case Icon::Info:
       g.circle(12, 12, 9);
@@ -119,20 +139,38 @@ void drawIcon(Canvas& c, Icon icon, Point tl, float size, Color color, float str
       g.poly({{10, 9.5f}, {10, 14.5f}, {14.5f, 12}, {10, 9.5f}});
       break;
     case Icon::Sliders:
-      g.line(4, 7, 13, 7);
-      g.line(17, 7, 20, 7);
-      g.line(4, 17, 7, 17);
-      g.line(11, 17, 20, 17);
-      g.circle(15, 7, 2);
-      g.circle(9, 17, 2);
+      g.line(3, 8, 13, 8);
+      g.line(19, 8, 21, 8);
+      g.line(3, 16, 5, 16);
+      g.line(11, 16, 21, 16);
+      g.circle(16, 8, 3);
+      g.circle(8, 16, 3);
       break;
     case Icon::Laptop:
-      g.rrect(5, 5, 14, 10, 1.6f);
-      g.line(2.5f, 19, 21.5f, 19);
+      g.rrect(4, 5, 16, 11, 1);
+      g.line(2, 19, 22, 19);
       break;
     case Icon::Close:
       g.line(6, 6, 18, 18);
       g.line(18, 6, 6, 18);
+      break;
+    case Icon::Plus:
+      g.line(12, 5, 12, 19);
+      g.line(5, 12, 19, 12);
+      break;
+    case Icon::Back:
+      g.poly({{15, 5}, {8, 12}, {15, 19}});
+      break;
+    case Icon::Resolution:
+      g.rrect(3, 5, 18, 14, 1);
+      g.poly({{7, 12}, {7, 9}, {10, 9}});
+      g.poly({{17, 12}, {17, 15}, {14, 15}});
+      break;
+    case Icon::Lock:
+      g.rrect(5, 11, 14, 9, 1);
+      g.line(8, 11, 8, 8);
+      g.arc(8, 8, 16, 8, 4, false, true);
+      g.line(16, 8, 16, 11);
       break;
   }
 }

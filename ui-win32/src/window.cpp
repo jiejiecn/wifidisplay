@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "ed/ui/app_icon.h"
+#include "ed/ui/cosmos.h"
 #include "ed/ui/icons.h"
 
 #ifndef WM_DPICHANGED
@@ -104,6 +105,7 @@ Window::~Window() {
     SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0);
     DestroyWindow(hwnd_);
   }
+  if (editBrush_) DeleteObject(editBrush_);
   if (bigIcon_) DestroyIcon(bigIcon_);
   if (smallIcon_) DestroyIcon(smallIcon_);
 }
@@ -178,6 +180,14 @@ void Window::setTitleBarHidden(bool hidden) {
 
 void Window::invalidate() {
   if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void Window::invalidate(const Rect& area) {
+  if (!hwnd_) return;
+  const float s = dpiScale();
+  const RECT px{static_cast<LONG>(std::floor(area.x * s)), static_cast<LONG>(std::floor(area.y * s)),
+                static_cast<LONG>(std::ceil(area.right() * s)), static_cast<LONG>(std::ceil(area.bottom() * s))};
+  InvalidateRect(hwnd_, &px, FALSE);
 }
 
 int Window::setTimer(UINT ms, std::function<void()> fn) {
@@ -324,7 +334,7 @@ Rect Window::titleButtonRect(int idx) const {
   float bw = theme::titleButtonWidth;
   // Without a maximize button, minimize sits next to close.
   const int fromRight = cfg_.resizable ? 3 - idx : idx == 2 ? 1 : 2;
-  return {width_ - b - bw * static_cast<float>(fromRight), b, bw, theme::titleBarHeight - 1.0f};
+  return {width_ - b - bw * static_cast<float>(fromRight), b, bw, theme::captionButtonHeight};
 }
 
 int Window::titleButtonAt(Point p) const {
@@ -338,38 +348,39 @@ int Window::titleButtonAt(Point p) const {
 
 void Window::paintTitleBar(Canvas& c) {
   float b = borderWidth();
-  Rect tb{b, b, width_ - 2 * b, theme::titleBarHeight};
-  c.fillRect(tb, Color::rgb(0xffffff, 0.72f));
-  c.fillRect(Rect{tb.x, tb.bottom() - 1.0f, tb.w, 1.0f}, theme::border);
-
-  c.appIcon(Rect{b + 13.0f, b + (theme::titleBarHeight - 1.0f - 20.0f) * 0.5f, 20.0f, 20.0f});
+  c.appIcon(Rect{b + theme::captionIconLeft, b + theme::captionIconTop, theme::captionIconSize, theme::captionIconSize});
   TextStyle ts;
-  ts.size = 12.0f;
-  ts.color = active_ ? Color::rgb(0x2b3138) : theme::dim;
-  c.text(cfg_.title, Rect{b + 42.0f, b, width_ - 42.0f - (cfg_.resizable ? 3 : 2) * theme::titleButtonWidth - b, theme::titleBarHeight - 1}, ts);
+  ts.size = theme::captionTextSize;
+  ts.bold = true;
+  ts.color = active_ ? theme::captionText : theme::dim;
+  const float buttons = (cfg_.resizable ? 3 : 2) * theme::titleButtonWidth;
+  c.text(cfg_.caption.empty() ? cfg_.title : cfg_.caption,
+         Rect{b + theme::captionTextLeft, b, width_ - theme::captionTextLeft - buttons - b, theme::titleBarHeight - 1}, ts);
 
   for (int i = 0; i < 3; ++i) {
     if (i == 1 && !cfg_.resizable) continue;
     Rect r = titleButtonRect(i);
     bool hov = titleHover_ == i, pr = titlePressed_ == i && hov;
-    Color glyph = Color::rgb(0x4a525d);
+    Color glyph = theme::captionGlyph;
     if (i == 2 && hov) {
-      c.fillRect(r, pr ? Color::rgb(0xa32316) : theme::danger);
+      c.fillRect(r, pr ? theme::closePressed : theme::closeHover);
       glyph = theme::white;
     } else if (hov) {
-      c.fillRect(r, Color::rgb(0x000000, pr ? 0.10f : 0.06f));
+      c.fillRect(r, pr ? theme::captionPressed : theme::captionHover);
     }
     int kind = i == 0 ? 0 : i == 1 ? (maximized_ ? 2 : 1) : 3;
     drawCaptionGlyph(c, kind, {r.cx(), r.cy()}, glyph);
   }
 }
 
+void Window::paintBackground(Canvas& c) { cosmos::drawBackdrop(c, {width_, height_}); }
+
 void Window::paintAll(Canvas& c) {
-  c.fillRRectGradient(Rect{0, 0, width_, height_}, 0, theme::win, theme::win2, 180);
+  paintBackground(c);
   if (!fullscreen_ && !titleHidden_) paintTitleBar(c);
   root_->paint(c);
   for (auto& o : overlays_) o->paint(c);
-  if (borderWidth() > 0) c.strokeRect(Rect{0, 0, width_, height_}, Color::rgb(0x000000, 0.12f));
+  if (borderWidth() > 0) c.strokeRect(Rect{0, 0, width_, height_}, theme::frame);
 }
 
 void Window::ensureTarget() {
@@ -380,20 +391,34 @@ void Window::ensureTarget() {
   props.dpiX = static_cast<float>(dpi_);
   props.dpiY = static_cast<float>(dpi_);
   D2D1_HWND_RENDER_TARGET_PROPERTIES hp = D2D1::HwndRenderTargetProperties(
-      hwnd_, D2D1::SizeU(static_cast<UINT>(std::max<LONG>(rc.right, 1)), static_cast<UINT>(std::max<LONG>(rc.bottom, 1))));
+      hwnd_, D2D1::SizeU(static_cast<UINT>(std::max<LONG>(rc.right, 1)), static_cast<UINT>(std::max<LONG>(rc.bottom, 1))),
+      D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS);
+  bitmaps_.clear();
   Factories::get().d2d()->CreateHwndRenderTarget(props, hp, &rt_);
 }
 
 void Window::paintWindow() {
   PAINTSTRUCT ps;
   BeginPaint(hwnd_, &ps);
+  const bool fresh = !rt_;  // a new target has no pixels to keep
   ensureTarget();
   if (rt_) {
     rt_->BeginDraw();
+    // Only what is invalid is drawn: an animation repaints a part of the window many times a second.
+    const float s = 96.0f / static_cast<float>(dpi_);
+    const RECT& r = ps.rcPaint;
+    RECT all;
+    GetClientRect(hwnd_, &all);
+    const bool part = !fresh && !IsRectEmpty(&r) && !EqualRect(&r, &all);
+    if (part)
+      rt_->PushAxisAlignedClip(D2D1::RectF(r.left * s, r.top * s, r.right * s, r.bottom * s),
+                               D2D1_ANTIALIAS_MODE_ALIASED);
     {
-      Canvas c(rt_.Get());
+      Canvas c(rt_.Get(), &bitmaps_);
+      if (part) c.setDirty({r.left * s, r.top * s, (r.right - r.left) * s, (r.bottom - r.top) * s});
       paintAll(c);
     }
+    if (part) rt_->PopAxisAlignedClip();
     HRESULT hr = rt_->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET) {
       rt_.Reset();
@@ -623,6 +648,17 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
     case WM_ERASEBKGND:
       return 1;
+    case WM_CTLCOLOREDIT: {
+      const auto ref = [](Color color) {
+        const auto byte = [](float v) { return static_cast<BYTE>(std::lround(v * 255.0f)); };
+        return RGB(byte(color.r), byte(color.g), byte(color.b));
+      };
+      const HDC dc = reinterpret_cast<HDC>(w);
+      SetTextColor(dc, ref(theme::fieldText));
+      SetBkColor(dc, ref(theme::editFill));
+      if (!editBrush_) editBrush_ = CreateSolidBrush(ref(theme::editFill));
+      return reinterpret_cast<LRESULT>(editBrush_);
+    }
     case WM_PAINT:
       graveyard_.clear();
       paintWindow();
@@ -663,6 +699,9 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         invalidate();
       }
       return 0;
+    case WM_SETTINGCHANGE:
+      invalidate();  // what a view reads while painting may have changed (animations on or off)
+      break;
     case WM_DPICHANGED:
       applyDpi(HIWORD(w), reinterpret_cast<const RECT*>(l));
       return 0;

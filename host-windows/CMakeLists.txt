@@ -19,14 +19,17 @@ add_executable(ed-host WIN32
   src/mock_host_view_model.cpp
   src/pair_dialog.cpp
   src/host_window.cpp
-  src/sidebar.cpp
+  src/host_dialog.cpp
+  src/screen_dialog.cpp
+  src/settings_dialog.cpp
   src/tray_menu.cpp
   src/screens_page.cpp
   src/simple_pages.cpp
+  src/radar.cpp
   res/host.rc)
 # The resource compiler's dependency scan does not see the files an .rc names.
 set_source_files_properties(res/host.rc PROPERTIES OBJECT_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/res/host.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/host.manifest")
+  "${CMAKE_CURRENT_SOURCE_DIR}/res/host.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/host.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/radar.png;${CMAKE_CURRENT_SOURCE_DIR}/res/radar-sweep.png;${CMAKE_CURRENT_SOURCE_DIR}/res/radar-top.png;${PROJECT_SOURCE_DIR}/ui-win32/res/orbit.png")
 ed_apply_defaults(ed-host)
 target_include_directories(ed-host PRIVATE src)
 target_link_libraries(ed-host PRIVATE ed::ui ed::common ed::host_core ed::net ed::driver_setup_core ole32 shell32
