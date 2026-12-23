@@ -20,27 +20,6 @@ using nlohmann::json;
 
 constexpr const wchar_t* kTooMany = L"最多同时连接 2 台屏幕";
 
-std::string utf8(const std::wstring& text) {
-  const int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
-  std::string out(static_cast<size_t>(n), '\0');
-  WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), n, nullptr, nullptr);
-  return out;
-}
-
-std::wstring wide(const std::string& text) {
-  const int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-  std::wstring out(static_cast<size_t>(n), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), n);
-  return out;
-}
-
-std::wstring hostName() {
-  wchar_t name[256];
-  DWORD size = 256;
-  if (!GetComputerNameExW(ComputerNamePhysicalDnsHostname, name, &size)) return L"PC";
-  return std::wstring(name, size);
-}
-
 std::wstring addressText(const net::Endpoint& e) {
   net::Endpoint shown = e;
   if (shown.port == net::kDefaultControlPort) shown.port = 0;
@@ -89,7 +68,12 @@ std::wstring errorText(SessionError error, bool wasStreaming) {
       break;
     case SessionError::PeerClosed: return L"显示端结束了连接";
     case SessionError::CaptureFailed: return L"无法获取这台电脑的画面";
-    case SessionError::EncoderFailed: return L"这台电脑无法处理画面，请在这台屏幕的设置里换一个编码器";
+    case SessionError::EncoderFailed:
+#ifdef _WIN32
+      return L"这台电脑无法处理画面，请在这台屏幕的设置里换一个编码器";
+#else
+      return L"无法处理画面，请在“画面设置”里换一个编码器";
+#endif
     case SessionError::NetworkFailed: return L"网络出错，无法发送画面";
     case SessionError::NotPaired:
     case SessionError::KeyChanged: return L"需要重新配对，请点“配对”";
@@ -139,7 +123,7 @@ LiveHostViewModel::LiveHostViewModel(Options options) : options_(std::move(optio
   ScreenManagerOptions o;
   o.dataDir = options_.dataDir;
   o.appVersion = utf8(appVersion());
-  o.self.name = utf8(hostName());
+  o.self.name = ed::host::computerName();
   std::string error;
   if (auto identity = net::loadOrCreateIdentity(options_.dataDir, &error)) {
     o.self.id = identity->deviceId;
@@ -232,7 +216,7 @@ void LiveHostViewModel::onTimer() {
   platformTick();
 }
 
-std::wstring LiveHostViewModel::computerName() const { return hostName(); }
+std::wstring LiveHostViewModel::computerName() const { return wide(ed::host::computerName()); }
 
 // ---------------------------------------------------------------- screens
 std::vector<ScreenInfo> LiveHostViewModel::screens() const {

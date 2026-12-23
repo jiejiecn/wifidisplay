@@ -83,7 +83,7 @@ if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core)
 endif()
 
 # The Host's main view, pages and dialogs, on windows that are not shown.
-if(ED_BUILD_HOST AND TARGET ed_host_core AND TARGET ed_ui)
+if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core AND TARGET ed_ui)
   set(ed_host_src ${PROJECT_SOURCE_DIR}/host-windows/src)
   add_executable(ed_host_ui_tests host/view_test.cpp
     ${ed_host_src}/mock_host_view_model.cpp
@@ -100,6 +100,8 @@ if(ED_BUILD_HOST AND TARGET ed_host_core AND TARGET ed_ui)
   target_link_libraries(ed_host_ui_tests PRIVATE ed::host_core ed::driver_setup_core ed::ui ed::common imm32 shell32
     GTest::gtest GTest::gtest_main)
   gtest_discover_tests(ed_host_ui_tests)
+endif()
+
 # macOS: the portable Host tests (the others drive the Win32 application) and the Mac core's own.
 if(APPLE AND ED_BUILD_HOST AND TARGET ed_host_core)
   add_executable(ed_host_tests host/session_test.cpp host/screen_manager_test.cpp)
