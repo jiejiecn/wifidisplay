@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无线扩展屏 · 三款界面设计</title>
+<style>
+body{margin:0}
+#concepts{max-width:896px;margin:auto;font-family:'HarmonyOS Sans SC','Microsoft YaHei',sans-serif;color:var(--foreground,#22252c)}
+#concepts *{box-sizing:border-box}
+#concepts button{font:inherit;color:inherit;padding:0;background:none;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;transition:filter .16s,transform .16s}
+#concepts button:hover{filter:brightness(.92)}
+#concepts button:active{transform:scale(.97)}
+#concepts svg{flex:none;display:block}
+#concepts article+article{margin-top:24px}
+#concepts .caption{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;font-size:16px;font-weight:700}
+#concepts .caption small{font:600 12px 'Segoe UI',sans-serif;letter-spacing:1px;color:var(--muted-foreground,#888);margin-right:10px}
+#concepts .pick{display:flex;gap:2px;padding:3px;background:var(--secondary,#eff0f4);border-radius:10px;font-size:12px;font-weight:400}
+#concepts .pick button{padding:5px 12px;border-radius:7px;color:var(--muted-foreground,#696b72)}
+#concepts .pick [aria-pressed=true]{background:var(--background,white);color:var(--foreground,#1b1e25);box-shadow:0 1px 4px #0001}
+#concepts .stage{container-type:inline-size;position:relative;aspect-ratio:8/5;overflow:hidden;border-radius:13px;outline:1px solid #80899b30;outline-offset:-1px}
+#concepts .app{transform-origin:0 0;transform:scale(calc(100cqw / 896px));width:896px;height:560px;position:absolute;overflow:hidden;isolation:isolate;color:var(--ink);font-size:15px;line-height:1.4;text-align:left;user-select:none}
+#concepts .chrome{height:56px;padding:0 21px 0 26px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;position:relative;z-index:1}
+#concepts .win{display:flex;align-items:center;margin-left:auto;gap:28px;opacity:.76}
+#concepts .head{display:flex;justify-content:space-between;align-items:center}
+#concepts h2{font-size:30px;letter-spacing:.2px;margin:0;color:inherit;font-weight:700;line-height:1.3}
+#concepts .app button{height:38px;padding:0 21px;border-radius:12px;font-size:15px;font-weight:500}
+#concepts .app .link{color:var(--sub);padding:0 4px;font-size:14px}
+#concepts .app .primary{background:var(--accent);color:var(--onaccent)}
+#concepts .name{font-size:18px;font-weight:700}
+#concepts .state{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
+#concepts .state:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--idle)}
+#concepts .online .state:before{background:var(--lit)}
+#concepts .row{display:flex;align-items:center;position:relative}
+#concepts .devicon{display:grid;place-items:center;flex:none}
+#concepts .row .action{margin-left:auto;width:88px}
+#concepts .app .secondary{background:var(--neutral)}
+#concepts .aside{display:none}
+#concepts .other .main{display:none}
+#concepts .other .aside{display:flex;flex-direction:column}
+#concepts .instructions{font-size:16px;color:var(--sub);line-height:1.8}
+#concepts .code{display:flex;gap:22px;font:600 66px/1.2 'Segoe UI',sans-serif;letter-spacing:5px;font-variant-numeric:tabular-nums}
+#concepts .app .refresh{font-size:14px;padding:0 5px;color:var(--sub)}
+#concepts .device{position:absolute;isolation:isolate}
+#concepts .glass{position:absolute;inset:0;overflow:hidden;box-shadow:0 0 0 1px #0003,inset 0 1px 2px #ffffff85;background:linear-gradient(150deg,#515964,#10131a 25%,#25282f 56%,#11141c)}
+#concepts .device canvas{position:absolute;display:block;object-fit:cover}
+#concepts .laptop .glass{border-radius:10px 10px 3px 3px;border:1.5px solid #949fb2}
+#concepts .laptop canvas{width:calc(100% - 9px);height:calc(100% - 11px);left:4.5px;top:4.5px;border-radius:5px 5px 1px 1px}
+#concepts .laptop:after{content:'';position:absolute;top:100%;left:-9%;width:118%;height:8px;background:linear-gradient(90deg,#8995a5,#f5fbff 2%,#bbc6d5 5%,#edf3f9 14%,#b4c0cf 45%,#f0f4fa 85%,#a1acbc 96%,#f3fcff 99%,#8591a7);box-shadow:inset 0 -3px 2px #37405677,0 3px 4px #152d5733;border-radius:1px 1px 13px 13px/1px 1px 7px 7px}
+#concepts .laptop:before{content:'';position:absolute;z-index:2;top:100%;width:16%;height:3px;left:42%;background:#8191a4;border-radius:0 0 4px 4px}
+#concepts .monitor .glass{border-radius:6px;border:1px solid #606b79}
+#concepts .monitor canvas{inset:3px;width:calc(100% - 6px);height:calc(100% - 7px);border-radius:2.5px}
+#concepts .monitor .base{position:absolute;top:99%;left:42%;width:16%;height:16%;background:linear-gradient(#656d7d,#b8c1d0 56%,#dde3ed);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);z-index:-1}
+#concepts .monitor .base:after{content:'';display:block;position:absolute;inset:0;background:linear-gradient(90deg,#fff8,transparent 7%,transparent 92%,#fff8)}
+#concepts .monitor:after{content:'';position:absolute;top:114%;width:34%;height:4px;left:33%;background:linear-gradient(#ecf2fd,#a4aebf);border-radius:8px 8px 2px 2px;box-shadow:0 2px 3px #17295435}
+#concepts .ground{position:absolute;background:radial-gradient(ellipse,#2947763d,transparent 68%);filter:blur(3px);z-index:-2}
+#concepts .air{--ink:#162544;--sub:#5c6c88;--idle:#acb8ce;--lit:#17b981;--accent:#2564f6;--onaccent:white;--neutral:#eff3f9;background:radial-gradient(ellipse at 55% 58%,#fff9,transparent 54%),radial-gradient(ellipse at 6% 54%,#c9e5ff,transparent 56%),radial-gradient(ellipse at 97% 46%,#d6ddff,transparent 60%),linear-gradient(155deg,#f7faff,#ebf5ff 55%,#f6f8ff)}
+#concepts .air .head{position:absolute;top:82px;left:54px;right:54px}
+#concepts .air .primary{background:linear-gradient(115deg,#377aff,#2057ec);box-shadow:0 5px 12px #2662f52a,inset 0 1px 1px #ffffff52}
+#concepts .air .hero{position:absolute;inset:0;pointer-events:none}
+#concepts .air .laptop{width:201px;height:128px;left:186px;top:191px}
+#concepts .air .monitor{width:256px;height:147px;left:497px;top:155px}
+#concepts .air .bridge{position:absolute;left:387px;top:239px;width:110px;height:2px;background:repeating-linear-gradient(90deg,#548afe 0 4px,transparent 4px 9px)}
+#concepts .bridge span{display:grid;place-items:center;width:35px;height:35px;position:absolute;left:calc(50% - 17px);top:-17px;background:white;box-shadow:0 4px 12px #2c68e72e;border-radius:50%;color:var(--accent)}
+#concepts .air .list{position:absolute;left:54px;right:54px;bottom:42px;background:#ffffffed;border:1px solid #fff;box-shadow:0 12px 34px #41619812,0 1px 3px #34509b08;border-radius:23px;padding:0 24px}
+#concepts .air .row{height:78px;gap:16px}
+#concepts .air .row+.row{border-top:1px solid #e8eef6}
+#concepts .air .devicon{width:44px;height:44px;border-radius:14px;background:#edf3ff;color:#3568eb}
+#concepts .air .row+.row .devicon{color:#6862ce;background:#f1efff}
+#concepts .air .name{width:105px}
+#concepts .air .online .state{color:#16835e}
+#concepts .air .link{margin-left:auto}
+#concepts .air .link+.action{margin-left:4px}
+#concepts .air .aside{align-items:center;position:absolute;inset:72px 0 0}
+#concepts .air.other .hero{transform:translate(-120px,29px) scale(.68);transform-origin:448px 0}
+#concepts .air .instructions{margin-top:166px}
+#concepts .air .code{margin:18px 0 16px;border:1px solid white;background:#ffffffdb;box-shadow:0 15px 40px #4e6fad19;padding:10px 32px 16px 38px;border-radius:23px;color:#1d51d2}
+#concepts .air .refresh{color:#2963de}
+#concepts .cosmos{--ink:#f5f9ff;--sub:#a1acc3;--idle:#728097;--lit:#54f4d4;--accent:#7cffe3;--onaccent:#06271f;--neutral:#ffffff10;background:radial-gradient(ellipse 47% 74% at 24% 47%,#142a48,transparent),linear-gradient(126deg,#080f1e,#0c1121 66%,#0d1322)}
+#concepts .cosmos .main,#concepts .cosmos .aside{position:absolute;width:337px;right:61px;top:122px}
+#concepts .cosmos h2{font-size:32px;margin-bottom:26px}
+#concepts .cosmos .row{height:88px;gap:17px}
+#concepts .cosmos .row+.row{border-top:1px solid #b6ceff20}
+#concepts .cosmos .state{margin-top:5px;font-size:13px}
+#concepts .cosmos .online .state{color:var(--lit)}
+#concepts .cosmos .online .state:before{box-shadow:0 0 10px #54f4d477}
+#concepts .cosmos .devicon{color:#bdcadf}
+#concepts .cosmos .row .action{width:80px;border-radius:30px;height:36px}
+#concepts .cosmos .secondary{border:1px solid #ffffff21}
+#concepts .cosmos .add{width:100%;border:1px solid #ffffff38;border-radius:24px;background:#ffffff09;color:#e0ebff;margin-top:23px;height:46px}
+#concepts .cosmos button:hover{filter:brightness(1.25);background-color:#ffffff17}
+#concepts .cosmos .action.primary:hover{background:#a0fff0}
+#concepts .cosmos .link{position:absolute;left:-341px;top:301px;width:152px;color:#c5d4e9}
+#concepts .cosmos .art{position:absolute;width:484px;height:500px;left:-11px;top:23px;pointer-events:none}
+#concepts .cosmos .aside{top:157px;align-items:flex-start}
+#concepts .cosmos .aside h2{margin-bottom:14px}
+#concepts .cosmos .code{font-size:70px;letter-spacing:4px;margin:19px 0 24px;color:#87ffe6;text-shadow:0 0 30px #40ffca30}
+#concepts .cosmos .refresh{color:#cfdaeb}
+#concepts .paper{--ink:#212120;--sub:#63625e;--idle:#aaa9a4;--lit:#159866;--accent:#242422;--onaccent:white;--neutral:#e6e5e1;background:#fdfcf9}
+#concepts .paper .head{margin:33px 51px 26px}
+#concepts .paper .head button{background:#dc430d;color:white;border-radius:40px;font-weight:600;padding:0 20px;height:40px}
+#concepts .paper .list{display:flex;gap:21px;margin:0 50px}
+#concepts .paper .row{height:317px;border-radius:24px;background:linear-gradient(155deg,#f6f5f2,#ededea);flex:1;align-items:flex-end;padding:0 26px 26px;overflow:hidden}
+#concepts .paper .row .state{margin-top:5px;font-size:13px}
+#concepts .paper .row .name{font-size:20px}
+#concepts .paper .row .action{border-radius:40px;height:40px;margin-bottom:4px;width:91px}
+#concepts .paper .row .secondary{border:1px solid #cccbc7;background:transparent}
+#concepts .paper .device{z-index:1}
+#concepts .paper .monitor{width:259px;height:148px;top:42px;left:64px}
+#concepts .paper .monitor .glass{border:1px solid #292826;border-radius:5px}
+#concepts .paper .monitor .base{background:linear-gradient(#393835,#777773 80%,#484743);height:14%}
+#concepts .paper .monitor:after{height:4px;top:112%;width:38%;left:31%;background:linear-gradient(#8a8988,#22211f);box-shadow:0 2px 4px #29282445}
+#concepts .paper .tablet{width:224px;height:159px;left:81px;top:47px;transform:perspective(900px) rotateY(-9deg) rotateX(4deg) rotateZ(-6deg);border-radius:15px;box-shadow:1px 1px 0 #a6a6a6,2px 2px 0 #454546,3px 3px 0 #787878,4px 4px 0 #424242,5px 7px 10px #20202420,12px 20px 18px -8px #18171735}
+#concepts .paper .tablet .glass{border-radius:15px;border:1.5px solid #6f7072;background:#151516}
+#concepts .paper .tablet canvas{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);border-radius:7px}
+#concepts .paper .ground{background:radial-gradient(ellipse,#28231e47,transparent 68%);z-index:0}
+#concepts .paper .link{margin:15px auto 0;display:flex;color:#585752}
+#concepts .paper .aside{position:absolute;inset:76px 40px 40px;border-radius:28px;overflow:hidden;background:#f4f3ef;justify-content:center;align-items:flex-start;padding-left:448px}
+#concepts .paper .aside canvas{position:absolute;width:396px;height:444px;left:0;top:0;object-fit:cover}
+#concepts .paper .instructions{margin-top:18px}
+#concepts .paper .code{margin:24px 0 32px;font-size:62px;letter-spacing:4px;gap:20px}
+#concepts .paper .refresh{color:#302f2e;background:#fff;border-radius:30px;padding:0 17px}
+@media(max-width:450px){#concepts .caption{font-size:14px}#concepts .pick button{padding:4px 8px}#concepts .stage{border-radius:8px}}
+#concepts.printing{margin:0;width:896px}
+#concepts.printing .caption{display:none}
+#concepts.printing .stage{border-radius:0;outline:none}
+#concepts.printing .app{transform:none}
+</style>
+</head>
+<body>
+<main id="concepts"></main>
+<script>
+(() => {
+const root=document.getElementById('concepts');
+const shapes={
+  plus:'M12 4v16M4 12h16',
+  tv:'M4 4.5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2v-10q0-2 2-2ZM8 22h8M12 18.5V22',
+  tablet:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM11 19h2',
+  layout:'M3 4.5h11q1 0 1 1v10q0 1-1 1H3q-1 0-1-1v-10q0-1 1-1ZM18 8.5h3q1 0 1 1v9q0 1-1 1h-7q-1 0-1-1',
+  chain:'M10 13.9a4.5 4.5 0 0 0 6.4 0l3.8-3.8a4.5 4.5 0 0 0-6.4-6.4l-2 2M14 10.1a4.5 4.5 0 0 0-6.4 0l-3.8 3.8a4.5 4.5 0 0 0 6.4 6.4l2-2',
+  refresh:'M20 10a8 8 0 0 0-13.7-3.7L3.5 9M3.5 3.5V9H9m-5 5a8 8 0 0 0 13.7 3.7l2.8-2.7m0 5.5V15H15',
+  min:'M3 12h18',max:'M4 4h16v16H4Z',close:'M4 4l16 16M20 4 4 20'
+};
+function icon(kind,size=18,weight=1.8){
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"><path d="${shapes[kind]}"/></svg>`;
+}
+function brand(kind){
+  const colors={air:['#7daaff','#215bf6'],cosmos:['#8988ff','#7cffe3'],paper:['#262421','#ff591e']}[kind];
+  return `<svg width="29" height="26" viewBox="0 0 32 28" fill="none"><rect x="1" y="3" width="22" height="16" rx="4" fill="${colors[0]}"/><rect x="9" y="9" width="22" height="16" rx="4" fill="${colors[1]}"/><path d="M9 19v-6q0-4 4-4h10v6q0 4-4 4Z" fill="white" opacity=".42"/></svg>`;
+}
+function device(type,scene){
+  return `<div class="device ${type}"><div class="glass"><canvas width="900" height="540" data-scene="${scene}"></canvas></div><div class="base"></div></div>`;
+}
+function landscape(canvas){
+  const context=canvas.getContext('2d');
+  let seed=886;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const other=canvas.dataset.scene==='right';
+  const sun=other?335:964;
+  const sky=context.createLinearGradient(0,0,0,380);
+  ['#4385ec','#7fc7ff','#c4e8ff','#ffe3cb','#fff7ee'].forEach((color,index)=>sky.addColorStop(index/4,color));
+  context.fillStyle=sky;context.fillRect(0,0,900,540);
+  const light=context.createRadialGradient(sun,213,0,sun,213,280);
+  light.addColorStop(0,'#fffef4');light.addColorStop(.26,'#ffdfc0bc');light.addColorStop(1,'#ffdac100');
+  context.fillStyle=light;context.fillRect(0,0,900,380);
+  context.fillStyle='#fffdf1';context.beginPath();context.arc(sun,213,24,0,Math.PI*2);context.fill();
+  const ridges=[
+    [[205,179,213,157,224,205,241,232,259,233,254],[259,225,246,272,229,196,217,159,198,169,189]],
+    [[134,190,207,238,203,249,264,288,301,275,304],[290,264,301,290,310,264,237,259,205,233,212]],
+    [[213,237,230,282,271,303,322,315,344,335,330],[313,333,352,338,347,322,287,267,294,248,237]],
+    [[242,290,308,305,346,350,361,369,370,365,360],[361,365,367,370,366,353,336,316,297,307,270]],
+    [[286,327,346,365,363,371,372,372,372,372,372],[372,372,372,372,372,372,360,353,361,338,307]]
+  ];
+  const blues=[['#92abe3','#dbe5fc'],['#507bd1','#bdcff6'],['#2555af','#81b5f0'],['#103d89','#4586cc'],['#082862','#134780']];
+  ridges.forEach((pair,layer)=>{
+    const heights=pair[+other];
+    const fill=context.createLinearGradient(0,180+layer*33,0,375);
+    fill.addColorStop(0,blues[layer][0]);fill.addColorStop(1,blues[layer][1]);context.fillStyle=fill;
+    let noise=0;
+    for(let pixel=0;pixel<900;pixel++){
+      const segment=Math.floor(pixel/90),fraction=pixel/90-segment;
+      noise=noise*.93+(random()-.5)*4;
+      const ridge=heights[segment]*(1-fraction)+heights[segment+1]*fraction;
+      const summit=ridge+(Math.sin(pixel*.1+layer)*3+noise+Math.sin(pixel*.033)*6)*Math.min(1,(372-ridge)/45);
+      context.fillRect(pixel,summit,1,375-summit);
+      if(layer>2 && ridge<362 && random()>.43){
+        const tree=(random()**2*23+4)*(layer===4?1.6:.68);
+        context.beginPath();context.moveTo(pixel-3,summit+4);context.lineTo(pixel,summit-tree);context.lineTo(pixel+3,summit+4);context.fill();
+      }
+    }
+  });
+  for(let depth=0;depth<169;depth++){
+    const ripple=(random()-.5)*(depth*.24+4);
+    context.drawImage(canvas,0,370-depth,900,1,ripple-22,371+depth,944,1);
+    context.fillStyle=`rgba(115,185,253,${.12+random()*.28})`;context.fillRect(0,371+depth,900,1);
+    if(random()>.45){context.fillStyle='#fff3dc95';context.fillRect(sun+random()*45-42,371+depth,random()*42,1.5)}
+  }
+}
+function silk(canvas){
+  const context=canvas.getContext('2d');
+  const orange=canvas.dataset.scene==='amber';
+  const colors=orange?['#280b12','#7a1110','#e92d08','#ff5d15','#ff9841','#ffddae']:['#14131a','#383942','#818797','#afb7c5','#dde4ed','#fbfcff'];
+  context.fillStyle=colors[0];context.fillRect(0,0,900,540);
+  context.save();
+  if(!orange){context.translate(900,0);context.scale(-1,1)}
+  const folds=[[-140,490,245,-240,515,365,1060,-150],[-110,525,310,-215,780,495,997,-160],[-130,620,270,-122,745,680,961,-169],[-120,690,380,-76,717,738,1085,-10],[-110,780,395,-9,618,729,1070,205],[-60,890,320,75,813,768,1040,350]];
+  folds.forEach((points,index)=>{
+    const path=new Path2D();path.moveTo(points[0],points[1]);path.bezierCurveTo(...points.slice(2));path.lineTo(1100,990);path.lineTo(-160,990);path.closePath();context.save();context.clip(path);
+    const gradient=context.createLinearGradient(70,100,862,440);
+    const palette=index%2?[5,4,3,2,1,0,2,4]:[3,2,1,0,1,2,3,5];
+    palette.forEach((value,stop)=>gradient.addColorStop(stop/7,colors[value]));
+    context.fillStyle=gradient;context.fillRect(0,0,900,540);
+    context.lineWidth=2;context.strokeStyle=colors[5];context.stroke(path);
+    for(let line=1;line<125;line++){
+      context.translate(0,1.2);context.lineWidth=1.7;context.strokeStyle=`rgba(255,245,225,${.47*Math.exp(-line/12)+.08*Math.exp(-line/60)})`;context.stroke(path);
+    }
+    context.restore();
+  });
+  context.restore();
+}
+function hologram(){
+  const waves=Array.from({length:64},(_,index)=>`<path d="M-10 ${55+index*1.48}C60 ${136+index*.24} 161 ${-26+index*2.4} 242 ${31+index*1.74}"/>`).join('');
+  const paths=Array.from({length:3},(_,index)=>`<ellipse cx="244" cy="256" rx="${165+index*29}" ry="${165+index*29}" fill="none" stroke="#93cef4" stroke-opacity="${.15-index*.045}" stroke-width=".9"/>`).join('');
+  const dust=Array.from({length:126},(_,index)=>`<circle cx="${236+Math.cos(index*7)*Math.sqrt(index)*19}" cy="${252+Math.sin(index*7)*Math.sqrt(index)*19}" r="${.4+(index%4)*.16}" fill="#b7efff" opacity="${.14+index%6*.073}"/>`).join('');
+  const panel=(tone,transform)=>`<g transform="${transform}">
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" filter="url(#halo)" opacity=".54"/>
+    <rect x="-4" y="2" width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" opacity=".7"/>
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" stroke-width="2"/>
+    <rect x="4" y="4" width="218" height="138" rx="14" fill="url(#sheen)" stroke="#ffffff" stroke-opacity=".25"/>
+    <g clip-path="url(#face)" fill="none" stroke="url(#${tone}Edge)" opacity=".48" stroke-width=".6">${waves}</g>
+    <path d="M17 1H110M225 34V17Q225 1 209 1H180" fill="none" stroke="url(#spark)" stroke-width="2.4"/>
+  </g>`;
+  return `<svg class="art" viewBox="0 0 484 500" aria-hidden="true"><defs>
+  <linearGradient id="indigo" x2="1" y2="1"><stop stop-color="#b7baff"/><stop offset=".28" stop-color="#6768ef"/><stop offset=".7" stop-color="#28348f"/><stop offset="1" stop-color="#0c1238"/></linearGradient>
+  <linearGradient id="aqua" x2=".8" y2="1"><stop stop-color="#e0fffa" stop-opacity=".9"/><stop offset=".26" stop-color="#43e5e6" stop-opacity=".86"/><stop offset=".63" stop-color="#127da0" stop-opacity=".86"/><stop offset="1" stop-color="#10294c" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="indigoEdge" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#afaaff"/><stop offset=".78" stop-color="#706bff"/><stop offset="1" stop-color="#c1c5ff"/></linearGradient>
+  <linearGradient id="aquaEdge" x2=".7" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="#89fff0"/><stop offset=".8" stop-color="#3db9dd"/><stop offset="1" stop-color="#d5fffc"/></linearGradient>
+  <linearGradient id="sheen" x2="1" y2=".3"><stop stop-color="white" stop-opacity=".27"/><stop offset=".48" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="spark"><stop stop-color="white" stop-opacity="0"/><stop offset=".3" stop-color="white"/><stop offset=".6" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+  <clipPath id="face"><rect x="1" y="1" width="224" height="144" rx="16"/></clipPath>
+  <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="25"/></filter>
+  <filter id="point" x="-600%" y="-600%" width="1300%" height="1300%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  ${paths}${dust}<ellipse cx="244" cy="256" rx="193" ry="193" fill="none" stroke="#9eefff" stroke-dasharray="1 13" opacity=".54"/>
+  ${[[86,135,'#a9a1ff'],[399,310,'#79ffec'],[351,130,'#e6d7ff'],[126,371,'#7fffee']].map(([left,top,color])=>`<circle cx="${left}" cy="${top}" r="5" fill="${color}" filter="url(#point)"/><circle cx="${left}" cy="${top}" r="2.5" fill="${color}"/>`).join('')}
+  ${panel('indigo','matrix(.94 -.27 0 1 96 177)')}${panel('aqua','matrix(.94 -.27 0 1 173 243)')}
+  </svg>`;
+}
+const options=[['air','晴空'],['cosmos','星轨'],['paper','原色']];
+const [exportName,side]=location.hash.slice(1).split('-');
+const single=options.some(([key])=>key===exportName);
+if(single)root.classList.add('printing');
+const arrangement=`<button class="link">${icon('layout',18)}调整屏幕位置</button>`;
+const add=`<button class="primary add">${icon('plus',18,2.1)}添加屏幕</button>`;
+function row(kind,online){
+  const picture=online?`${device('monitor','amber')}<div class="ground" style="left:54px;top:198px;width:278px;height:25px"></div>`:device('tablet','silver');
+  const title=`<div class="name">${online?'客厅电视':'书房平板'}</div>`;
+  const state=`<div class="state">${online?'已连接':'未连接'}</div>`;
+  return `<div class="row ${online?'online':''}">
+    ${kind==='paper'?picture:`<div class="devicon">${icon(online?'tv':'tablet',kind==='air'?23:28,1.65)}</div>`}
+    ${kind==='air'?title+state:`<div>${title}${state}</div>`}
+    ${online&&kind==='air'?arrangement:''}
+    <button class="action ${online?'secondary':'primary'}">${online?'断开':'连接'}</button></div>`;
+}
+function airArt(other){
+  return `<div class="hero">${other?'':`${device('laptop','left')}<div class="ground" style="top:312px;left:120px;width:340px;height:34px"></div><div class="bridge"><span>${icon('chain',18,2.3)}</span></div>`}
+    ${device('monitor','right')}<div class="ground" style="top:313px;left:468px;width:306px;height:32px"></div></div>`;
+}
+function draw(article,kind,other){
+  const app=article.querySelector('.app');
+  app.classList.toggle('other',other);
+  const heading=`<div class="head"><h2>我的屏幕</h2>${kind==='cosmos'?'':add}</div>`;
+  const main=`<div class="main">${heading}<div class="list">${row(kind,true)}${row(kind,false)}</div>${kind==='cosmos'?add:''}${kind==='air'?'':arrangement}</div>`;
+  const directions=kind==='air'?'在电脑上点「添加屏幕」，选择「客厅电视」，再输入这 6 位数字。':'在电脑上点「添加屏幕」<br>选择「客厅电视」，输入下方数字';
+  const aside=`<div class="aside">${kind==='paper'?'<canvas width="900" height="540" data-scene="amber"></canvas>':''}<h2>客厅电视</h2><div class="instructions">${directions}</div><div class="code"><span>482</span><span>913</span></div><button class="refresh">${icon('refresh',17)}换一组数字</button></div>`;
+  app.innerHTML=`<div class="chrome">${brand(kind)}无线扩展屏<div class="win">${['min','max','close'].map(key=>icon(key,15,1.6)).join('')}</div></div>
+    ${kind==='air'?airArt(other):kind==='cosmos'?hologram():''}${other?aside:main}`;
+  app.querySelectorAll('canvas').forEach(canvas=>['left','right'].includes(canvas.dataset.scene)?landscape(canvas):silk(canvas));
+  article.querySelectorAll('.pick button').forEach((button,index)=>button.setAttribute('aria-pressed',String(Boolean(index)===other)));
+  const refresh=app.querySelector('.refresh');
+  if(refresh)refresh.onclick=()=>app.querySelectorAll('.code span').forEach(group=>group.textContent=String(Math.floor(Math.random()*900+100)));
+}
+options.forEach(([kind,label],index)=>{
+  if(single&&exportName!==kind)return;
+  const article=document.createElement('article');
+  article.innerHTML=`<div class="caption"><div><small>0${index+1}</small>${label}</div><div class="pick" role="group" aria-label="${label}预览"><button>电脑</button><button>另一块屏幕</button></div></div><div class="stage"><div class="app ${kind}"></div></div>`;
+  root.append(article);
+  const stage=article.querySelector('.stage');
+  if(!single)new ResizeObserver(()=>{stage.firstElementChild.style.transform=`scale(${stage.getBoundingClientRect().width/896})`}).observe(stage);
+  article.querySelectorAll('.pick button').forEach((button,position)=>button.onclick=()=>draw(article,kind,Boolean(position)));
+  draw(article,kind,side==='display');
+});
+})();
+</script>
+</body>
+</html>

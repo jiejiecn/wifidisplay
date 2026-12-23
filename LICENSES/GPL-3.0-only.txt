@@ -1,0 +1,4 @@
+GNU GENERAL PUBLIC LICENSE, Version 3 (SPDX: GPL-3.0-only)
+
+The full license text is kept once, in the repository root: ../LICENSE
+Not duplicated here on purpose.

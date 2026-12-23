@@ -1,11 +1,13 @@
 # UI 效果图（docs/mockups）
 
+当前参考：Windows 电脑端见 [v3/](v3/)，Windows 显示端的配对与设置见 [v5/](v5/)，Android 见 [android/](android/)。早期 A/B/C 方案归档在 [archive/](archive/)，[v4/](v4/) 为后续视觉探索。仓库保留原型源文件和单张预览；本地导出的 ZIP 放在 `dist/mockups/`，不纳入版本控制。
+
 三种风格的 Host / Display 客户端效果图，均适配 Windows Fluent 视觉语言，简约、带科技感。每张图包含 4 个界面：
 
 | 编号 | 界面 | 说明 |
 |---|---|---|
 | 01 | Host · 核心配置界面 | 已配对 Display 列表、每路分辨率/帧率/码率/编码器/编码 GPU/视频加密、显示布局示意 |
-| 02 | Host · 运行时界面 | 2 路连接实时监控：延迟、抖动、带宽、丢包、帧率、编码/解码信息、事件日志 |
+| 02 | Host · 运行时界面 | 2 路连接实时监控。**C v2 已取消此界面**（2026-12-22）：统计只在 Display 的调试信息中显示；A/B/C 旧图保留原样仅供参考 |
 | 03 | Display · 核心配置与配对界面 | 本机信息、已配对 Host（永久信任/解除绑定）、显示与运行设置、6 位配对码 |
 | 04 | Display · 运行时界面 | 全屏呈现 + 调试 OSD（端到端延迟分段、抖动、带宽、帧率、丢包、趋势曲线） |
 
@@ -13,10 +15,11 @@
 
 | 风格 | 名称 | 关键词 | 源文件 | 效果图 |
 |---|---|---|---|---|
-| A | Fluent Dark | Windows 11 深色 Mica、蓝色强调 `#60CDFF`、圆角卡片 | [style-a-fluent-dark.html](style-a-fluent-dark.html) | [style-a-fluent-dark.png](style-a-fluent-dark.png) |
-| B | Neon HUD | 碳黑底、量子青 `#2DE2E6` 霓虹、网格、等宽数据、直角边框 | [style-b-neon-hud.html](style-b-neon-hud.html) | [style-b-neon-hud.png](style-b-neon-hud.png) |
-| C | Fluent Light | Windows 11 浅色、白卡片、细分割线、`#0F6CBD` 强调 | [style-c-fluent-light.html](style-c-fluent-light.html) | [style-c-fluent-light.png](style-c-fluent-light.png) |
-| **C v2** | **Fluent Light · 简洁版（选定方向）** | 在 C 基础上进一步精简：面向普通用户，界面只用「屏幕 / 连接 / 配对 / 延迟 / 网速 / 帧」等日常用语，编码器、GPU、加密、端口等高级项收进「更多设置」 | [style-c-fluent-light-v2.html](style-c-fluent-light-v2.html) | [style-c-fluent-light-v2.png](style-c-fluent-light-v2.png) |
+| A | Fluent Dark | Windows 11 深色 Mica、蓝色强调 `#60CDFF`、圆角卡片 | [style-a-fluent-dark.html](archive/style-a-fluent-dark.html) | [style-a-fluent-dark.png](archive/style-a-fluent-dark.png) |
+| B | Neon HUD | 碳黑底、量子青 `#2DE2E6` 霓虹、网格、等宽数据、直角边框 | [style-b-neon-hud.html](archive/style-b-neon-hud.html) | [style-b-neon-hud.png](archive/style-b-neon-hud.png) |
+| C | Fluent Light | Windows 11 浅色、白卡片、细分割线、`#0F6CBD` 强调 | [style-c-fluent-light.html](archive/style-c-fluent-light.html) | [style-c-fluent-light.png](archive/style-c-fluent-light.png) |
+| **C v3** | **Fluent Light · 紧凑版（当前基准）** | 沿用 C v2 的配色与文案，窗口宽高各缩小 30%：1280×800 → **896×560**（16:10 不变）；字号不随之等比缩小（最小 10.5px），靠重排布局节省空间 | [style-c-fluent-light-v3.html](style-c-fluent-light-v3.html) | [style-c-fluent-light-v3.png](style-c-fluent-light-v3.png) |
+| C v2 | Fluent Light · 简洁版（文案与配色来源） | 在 C 基础上进一步精简：面向普通用户，界面只用「屏幕 / 连接 / 配对 / 延迟 / 网速 / 帧」等日常用语，编码器、GPU、加密、端口等高级项收进「更多设置」 | [style-c-fluent-light-v2.html](style-c-fluent-light-v2.html) | [style-c-fluent-light-v2.png](style-c-fluent-light-v2.png) |
 
 ### 术语简化对照（C v2 采用）
 
@@ -25,8 +28,10 @@
 | Host / Display | 电脑端 / 显示端 |
 | 虚拟显示器 2/2 | 2 台屏幕已连接 |
 | 码率 Mbps | 占用网速（滑块两端：更省网速 ↔ 更清晰） |
-| 帧率 30 fps | 流畅度 30 帧/秒 |
-| 编码器 / 编码 GPU / 视频加密 | 收进卡片底部「更多设置」 |
+| 帧率 60 fps | 流畅度 60 帧/秒（可选 30 / 60 / 75） |
+| 编码器 / 编码 GPU / 视频加密 | 收进卡片底部「更多设置」，项名为「编码器」「使用显卡」「视频加密」 |
+| NVENC / QSV / AMF / MFT / OpenH264 | NVIDIA 硬件编码 / Intel 硬件编码 / AMD 硬件编码 / 系统硬件编码 / 软件编码 |
+| 硬解 / 软解 | 「解码器」：硬件解码 / 软件解码 |
 | 端到端延迟 / 抖动 / 丢包率 | 画面延迟 / 网络波动 / 画面丢失 |
 | 调试 OSD | 在画面角落显示调试信息 |
 | 永久信任 / 解除绑定 | 已记住 / 取消配对 |
@@ -35,6 +40,37 @@
 | 正在发现同子网设备… | 正在查找附近的屏幕… |
 | 添加 Display | 添加屏幕 |
 
+电脑端导航为：屏幕 / 屏幕排列 / 连接 / 关于。逐屏验收参考图：电脑端窗口界面看 [v3/](v3/)（01、02），显示端配对与设置界面看 [v5/](v5/)（v3 的 03 已被取代，窗口化画面仍看 v3/04），全屏显示看 [v2/04](v2/04-display-fullscreen.png)。
+
+### C v3 相对 v2 的交互调整（2026-12-22）
+
+- 电脑端侧栏去掉品牌区（标题栏已有名称）。
+- 屏幕卡片的「连接 / 断开连接」「更多设置」移到标题行右侧，去掉底部按钮行与右下角提示。
+- 「应用更改」只在有未应用的改动时出现，应用后或改回原值后消失。
+- 「占用网速」的数值移到标签行右侧，「更省网速 / 更清晰」放在滑块两端。
+- 展开「更多设置」放不下时，页面可以滚动。
+- 显示端已配对电脑的副标题只留「上次连接 …」（v5 起显示在主界面底部条）。
+- 画面以窗口方式显示且可用宽度小于 1100 px 时，调试信息用 316 px 宽的紧凑样式（没有曲线）；更宽或全屏时用 v2 的 392 px 样式。
+- 调试信息在画面左上角，底色为 68% 白、无阴影，格子为 35% 白，文字加深以便在深浅画面上都能看清；标题为「调试信息 · <电脑名>」，显示时左上角的「<电脑> · 已连接」不再单独出现（2026-12-22）。
+- 「屏幕」页不再有「屏幕排列」卡片；「更多设置」不再有「断开后保留屏幕」（2026-12-22）。
+- 两端窗口固定为 896×560，不能改大小或最大化，标题栏没有最大化按钮；效果图未重绘（2026-12-23）。
+- 显示端「显示设置」在「全屏显示」下面增加一行开关「垂直同步 · 防止画面撕裂，延迟会略有增加」；效果图未重绘（2026-12-23）。已被 v5 取代：该开关在「设置」对话框的「画面」组。
+- 两端增加系统栏图标：点「关闭」隐藏到系统栏，右键为系统原生菜单（电脑端带「显示屏」子菜单，可快速连接）；无效果图，规则见 02-architecture §3.3（2026-12-23）。
+
+### 显示端 v5：简化主界面（已确认并实现（2026-12-23））
+
+总览 [style-c-fluent-light-v5-display.png](style-c-fluent-light-v5-display.png)，源文件 [style-c-fluent-light-v5-display.html](style-c-fluent-light-v5-display.html)，单张见 [v5/](v5/)（01～04）。显示端的配对与设置界面以 v5 为基准，电脑端仍以 v3 为准；全屏画面仍看 v2/04。
+
+- 主界面只有配对和状态：顶部是设备名、连接状态和「设置」；中间是配对码、等待连接或已连接；配对后底部显示已配对的电脑和「取消配对」。
+- 原「显示设置」的 8 项全部移入「设置」对话框，分「画面」「启动与连接」两组，修改后立即生效；版本号也移到对话框底部。
+- 窗口化画面右下角提示改为「按 Esc 返回主界面」，v3/04 效果图未重绘。
+
+## 程序 Logo 与图标（0.2.3 起，「星轨」）
+
+- 用户选定 [v4/identity/cosmos/](v4/identity/cosmos/)；总览 [brand-preview.png](v4/identity/cosmos/brand-preview.png)，标题栏与任务栏的用法 [desktop-preview.png](v4/identity/cosmos/desktop-preview.png)。界面本身仍以 C v3 为准，「星轨」界面尚未开始替换。
+- 程序文件、任务栏、窗口图标：电脑端用 `computer.ico`，显示端用 `display.ico`，组件安装程序用 `app.ico`。
+- 标题栏 Logo：20×20，与各自的程序图标相同，取代蓝底「屏」字。「关于」页的大 Logo 用 `computer.ico`。
+
 ## 重新生成 PNG
 
 HTML 为自包含单文件（无外部资源），修改后可用 Edge 无头模式重新截图：
@@ -42,11 +78,11 @@ HTML 为自包含单文件（无外部资源），修改后可用 Edge 无头模
 ```bash
 msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
   --window-size=2680,1870 \
-  --screenshot="docs/mockups/style-a-fluent-dark.png" \
-  "file:///<repo>/docs/mockups/style-a-fluent-dark.html"
+  --screenshot="docs/mockups/archive/style-a-fluent-dark.png" \
+  "file:///<repo>/docs/mockups/archive/style-a-fluent-dark.html"
 ```
 
 ## 验收对照要点（Opus 验收时逐条核对）
 
-- 需求对应：8 Mbps / 30 fps 默认值、H.264、单 Host 最多 2 台 Display、每路独立码率、编码/解码 GPU 可选、加密默认关闭、6 位配对码、永久信任与独占提示、开机自启/无人值守开关、调试 OSD 由 Display 叠加。
+- 需求对应：10 Mbps / 60 fps 默认值、H.264、单 Host 最多 2 台 Display、每路独立码率、编码/解码 GPU 可选、加密默认关闭、6 位配对码、永久信任与独占提示、开机自启/无人值守开关、调试 OSD 由 Display 叠加。
 - 视觉：与选定风格的色彩、圆角、字体、间距、组件状态（已连接/未连接/开关/滑块/禁用）一致；文案无错漏、无占位符。

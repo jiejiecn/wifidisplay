@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <winuser.h>
+1 ICON "host.ico"
+1 RT_MANIFEST "host.manifest"

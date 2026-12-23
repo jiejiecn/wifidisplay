@@ -22,6 +22,9 @@ CMakeCache.txt
 *.user
 *.vcxproj.user
 
+# Signed third-party driver package (LICENSES/README.md)
+!/third_party/vdd/*.dll
+
 # Visual Studio / IDE
 .vs/
 .vscode/
@@ -38,6 +41,9 @@ CMakeCache.txt
 /local.properties
 /display-android/build/
 /display-android/app/build/
+/display-android/app/.cxx/
+/display-android/local.properties
+/display-android/.kotlin/
 *.apk
 *.aab
 *.keystore
@@ -71,3 +77,7 @@ Desktop.ini
 *.cer
 *.key
 secrets/
+
+# Developer-specific CMake presets and exported mockup bundles
+/CMakeUserPresets.json
+/docs/mockups/**/*.zip

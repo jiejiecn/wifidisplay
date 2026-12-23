@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无线扩展屏 · 星轨与原色</title>
+<style>
+body{margin:0}
+#identity{max-width:940px;margin:auto;color:var(--foreground,#272a32);font:14px/1.4 'HarmonyOS Sans SC','Microsoft YaHei',sans-serif}
+#identity *{box-sizing:border-box}
+#identity img{display:block;object-fit:contain}
+#identity nav{display:flex;gap:3px;background:var(--secondary,#eeeef1);padding:4px;border-radius:12px;margin-bottom:16px}
+#identity button{font:inherit;padding:8px 0;flex:1;border:0;background:none;cursor:pointer;color:inherit;border-radius:9px;font-size:13px}
+#identity button[aria-pressed=true]{background:var(--background,#fff);box-shadow:0 1px 5px #0d19381c;font-weight:700}
+#identity article+article{margin-top:18px}
+#identity header{display:flex;gap:10px;align-items:center;margin:0 0 9px;font-size:16px;font-weight:700}
+#identity header span{font:600 14px 'Segoe UI',sans-serif;color:var(--muted-foreground,#747885);letter-spacing:.6px}
+#identity .stage{width:100%;aspect-ratio:940/516;border-radius:16px;overflow:hidden;position:relative;outline:1px solid #80889f28;outline-offset:-1px}
+#identity .sheet{position:absolute;top:0;left:0;width:940px;height:516px;transform-origin:0 0;isolation:isolate;color:var(--ink);background:var(--base);overflow:hidden}
+#identity .cosmos{--base:#0b1223;--ink:#f1f7ff;--muted:#aabada;--stroke:#b3ceff23;--plate:#101c33;--hot:#6affdf;--gradient:radial-gradient(ellipse at 24% 37%,#203566 0%,#101e38 31%,transparent 59%),linear-gradient(112deg,#111e38,#090f1f)}
+#identity .paper{--base:#fffdfa;--ink:#22221f;--muted:#625e59;--stroke:#201b121b;--plate:#f4f2ed;--hot:#e74d14;--gradient:radial-gradient(ellipse at 25% 24%,#fffdf8c4,transparent 61%),linear-gradient(115deg,#f2eee7,#fdfbf8 60%,#fffefb)}
+#identity .primary{background:var(--gradient);display:grid;grid-template-columns:423px 1fr;height:369px;overflow:hidden;position:relative}
+#identity .emblem{display:grid;place-items:center;position:relative;isolation:isolate}
+#identity .emblem>img{width:254px;height:254px;position:relative;z-index:1}
+#identity .paper .emblem>img{width:250px;height:250px}
+#identity .cosmos .emblem>img{filter:drop-shadow(0 14px 22px #02092766)}
+#identity .lines{position:absolute;top:0;left:0;width:423px;height:369px;z-index:-1}
+#identity .brand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:36px;padding:0 0 0 16px}
+#identity .signature{width:379px;height:97px;object-position:left center}
+#identity .variants{display:flex;width:385px;justify-content:space-between;padding:23px 0 0;border-top:1px solid var(--stroke)}
+#identity figure{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:64px;color:var(--muted)}
+#identity figcaption{font-size:14px;letter-spacing:.3px;line-height:20px}
+#identity .variants img{width:76px;height:76px;filter:drop-shadow(0 4px 6px #0f15221a)}
+#identity .variants .swatch{padding:5px;filter:none}
+#identity .tools{height:147px;display:grid;grid-template-columns:repeat(12,1fr);padding:0 33px;border-top:1px solid var(--stroke);background:var(--base)}
+#identity .tools img{width:31px;height:31px}
+#identity .tools figure{gap:15px}
+#identity .tools figcaption{font-size:13.5px;letter-spacing:0}
+#identity .wall{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center}
+#identity .shortcuts{position:absolute;left:32px;top:46px;display:grid;gap:25px}
+#identity .shortcuts figure{color:white;text-shadow:0 1px 4px #000,0 0 8px #0008;gap:6px}
+#identity .shortcuts img{width:53px;filter:drop-shadow(0 2px 4px #0003)}
+#identity .window{border-radius:13px;position:absolute;width:612px;left:181px;top:38px;background:var(--base);overflow:hidden;box-shadow:0 23px 55px #0004,0 1px 8px #0002;outline:1px solid #8883}
+#identity .window .bar{padding:0 15px;display:flex;align-items:center;height:42px;font-size:13px;font-weight:700;gap:8px}
+#identity .bar img{width:23px}
+#identity .bar svg{margin-left:auto}
+#identity .window .view{display:block;width:100%}
+#identity .task{position:absolute;bottom:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;backdrop-filter:blur(26px);height:53px;background:#0b1428d1;border-top:1px solid #ffffff30}
+#identity .paper .task{background:#fcf8f1df}
+#identity .task>div{display:grid;place-items:center;width:41px;height:41px;border-radius:8px;position:relative}
+#identity .task .selected{background:#ffffff24}
+#identity .paper .task .selected{background:#fff9}
+#identity .task .selected:after{content:'';position:absolute;bottom:0;background:var(--hot);width:17px;height:3px;border-radius:4px}
+#identity .task img{width:29px}
+#identity .task time{position:absolute;right:23px;font:14px 'Segoe UI',sans-serif}
+#identity .samples{display:grid;grid-template-columns:1fr 1fr;height:206px}
+#identity .samples div{display:grid;place-items:center}
+#identity .samples img{width:340px}
+#identity .mini{height:310px;display:grid;align-content:center;justify-content:center;gap:17px}
+#identity .mini>div{display:grid;grid-template-columns:95px repeat(6,110px);align-items:center;justify-items:center;color:var(--muted);height:63px}
+#identity .mini>div:first-child{height:20px;font:14px 'Segoe UI',sans-serif}
+#identity.export{width:940px;margin:0}
+#identity.export .stage{border-radius:0;outline:none}
+#identity.export header,#identity.export nav{display:none}
+</style>
+</head>
+<body>
+<main id="identity" aria-label="无线扩展屏品牌设计"></main>
+<script>
+(()=>{
+const assets=__ASSET_MAP__;
+const labels=__LABELS__;
+const root=document.getElementById('identity');
+const themes=[['cosmos','02','星轨'],['paper','03','原色']];
+const modes=[['brand','标志与图标'],['desktop','桌面效果'],['size','深浅底与尺寸']];
+const [single,initial]=location.hash.slice(1).split('-');
+const standalone=themes.some(([key])=>key===single);
+const state={page:modes.some(([key])=>key===initial)?initial:'brand'};
+const sizes=[16,20,24,32,48,64];
+const roles=[['app','主图标'],['computer','电脑端'],['display','显示端']];
+function backdrop(dark){
+  const rings=[146,178,216].map(radius=>`<circle cx="211" cy="184" r="${radius}" fill="none" stroke="#a1beff" stroke-opacity="${.22-(radius-146)/520}" stroke-dasharray="${radius===178?'2 10':'none'}"/>`).join('');
+  const stars=Array.from({length:148},(_,index)=>`<circle cx="${211+Math.cos(index*4)*Math.sqrt(index)*18}" cy="${184+Math.sin(index*4)*Math.sqrt(index)*18}" r="${.3+(index%6)*.11}" fill="#bce9ff" opacity="${.18+index%5*.09}"/>`).join('');
+  const glints=[[76,129],[318,84],[297,303],[101,282]].map(([left,top])=>`<circle cx="${left}" cy="${top}" r="6" fill="#83fff3" opacity=".07"/><circle cx="${left}" cy="${top}" r="2.2" fill="#a9f9ff"/>`).join('');
+  const grid=`<defs><pattern id="point-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="11" cy="4" r=".95" fill="#493b26" opacity=".17"/></pattern><radialGradient id="masking"><stop offset="0" stop-color="white"/><stop offset=".60" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><mask id="fade-away"><ellipse cx="211" cy="184" rx="220" ry="240" fill="url(#masking)"/></mask></defs><g mask="url(#fade-away)"><rect width="423" height="369" fill="url(#point-grid)"/><path d="M102 0V369M321 0V369M0 94H422M0 274H422" stroke="#59472e" stroke-opacity=".16" fill="none"/></g><path stroke="#a59178" opacity=".54" d="M96 94h12m-6-6v12M315 94h12m-6-6v12M96 274h12m-6-6v12M315 274h12m-6-6v12"/>`;
+  return `<svg class="lines" viewBox="0 0 423 369" aria-hidden="true">${dark?rings+stars+glints:grid}</svg>`;
+}
+function fill(sheet,style){
+  const dark=style==='cosmos',bank=assets[style];
+  const image=(name,alt='',attrs='')=>`<img src="${bank[name]}" alt="${alt}" ${attrs}>`;
+  const sample=([name,title])=>`<figure>${image(name,'',name.startsWith('mono')?'class="swatch"':'')}<figcaption>${title}</figcaption></figure>`;
+  if(state.page==='brand'){
+    const glyphs=Object.entries(labels).map(([key,label])=>sample(['icons/'+key,label])).join('');
+    sheet.innerHTML=`<div class="primary"><div class="emblem">${backdrop(dark)}${image('mark','产品标志')}</div><div class="brand">${image(dark?'logo-dark':'logo-light','无线扩展屏','class="signature"')}<div class="variants">${[...roles,[dark?'mono-white':'mono-dark','单色版']].map(sample).join('')}</div></div></div><div class="tools">${glyphs}</div>`;
+  }else if(state.page==='desktop'){
+    sheet.innerHTML=`<div class="wall" style="background-image:url(${bank.wall})"></div><div class="shortcuts">${roles.slice(1).map(sample).join('')}</div><div class="window"><div class="bar">${image('computer')}无线扩展屏<svg width="99" height="16" viewBox="0 0 99 16"><path fill="none" stroke="currentColor" stroke-opacity=".75" d="M2 8H13M45 3h10v10H45ZM87 3l10 10M97 3L87 13"/></svg></div>${image('view','选择屏幕','class="view"')}</div><div class="task"><div><svg width="24" height="24" viewBox="0 0 24 24" fill="#339aff"><path d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"/></svg></div><div><svg width="26" height="26" viewBox="0 0 26 26"><path d="M1 6Q1 4 3 4H11L14 7H23Q25 7 25 9V20Q25 22 23 22H3Q1 22 1 20Z" fill="#ffa520"/><rect x="1" y="10" width="24" height="12" rx="2" fill="#ffda65"/></svg></div><div class="selected">${image('computer-small','电脑端')}</div><div>${image('display-small','显示端')}</div><time>10:28</time></div>`;
+  }else{
+    sheet.innerHTML=`<div class="samples"><div style="background:#0b1326">${image('logo-dark','深色底')}</div><div style="background:#fffefa">${image('logo-light','浅色底')}</div></div><div class="mini"><div><span></span>${sizes.map(size=>`<span>${size}</span>`).join('')}</div>${roles.map(([role,title])=>`<div><span>${title}</span>${sizes.map(size=>image(role+(size<=32?'-small':''),title,`width="${size}"`)).join('')}</div>`).join('')}</div>`;
+  }
+}
+if(standalone)root.classList.add('export');
+root.innerHTML=`<nav aria-label="查看设计应用">${modes.map(([key,label])=>`<button data-mode="${key}">${label}</button>`).join('')}</nav>`+themes.filter(([style])=>!standalone||style===single).map(([style,number,name])=>`<article><header><span>${number}</span>${name}</header><div class="stage"><div data-name="${style}" class="sheet ${style}"></div></div></article>`).join('');
+function render(){
+  root.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===state.page)));
+  root.querySelectorAll('.sheet').forEach(sheet=>fill(sheet,sheet.dataset.name));
+}
+root.addEventListener('click',event=>{if(event.target.dataset.mode){state.page=event.target.dataset.mode;render()}});
+if(!standalone){
+  const resize=new ResizeObserver(entries=>entries.forEach(entry=>entry.target.firstElementChild.style.transform=`scale(${entry.contentRect.width/940})`));
+  root.querySelectorAll('.stage').forEach(stage=>resize.observe(stage));
+}
+render();
+if(globalThis.Tweak&&!standalone){
+  const tweak=new Tweak({container:root,onChange:render});
+  tweak.addSelect(state,'page',{label:'应用位置',options:modes.map(([value,label])=>({value,label}))});
+}
+})();
+</script>
+</body>
+</html>

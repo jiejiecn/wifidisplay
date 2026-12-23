@@ -254,6 +254,12 @@
   .ocell .v{font-family:var(--mono);font-size:13.5px;font-weight:600;margin-top:2px;color:#14181d}
   .ocell .v small{font-size:9.5px;color:var(--muted);font-weight:400;margin-left:2px}
   .d-hint{position:absolute;right:16px;bottom:16px;font-size:11.5px;color:#3a4654;padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.86);border:1px solid rgba(15,108,189,.16);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(31,50,74,.08)}
+
+  /* 调试信息：左上角、半透明（2026-12-22） */
+  .osd{top:16px;bottom:auto!important;background:rgba(255,255,255,.68)!important;border-color:rgba(15,108,189,.28)!important;backdrop-filter:none!important;box-shadow:none!important}
+  .osd .oh{color:#0a4f8c!important}.osd .oh .r,.osd .big span,.seglabel,.ocell .k,.ocell .v small{color:#2b333d!important}
+  .osd .big b,.ocell .v{color:#0d1116}.osd .big .right{color:#0a5c0a!important}
+  .segbar{background:rgba(0,0,0,.12)!important}.ocell{background:rgba(255,255,255,.35)!important;border-color:rgba(0,0,0,.1)!important}
 </style>
 </head>
 <body>
@@ -337,88 +343,6 @@
   </div>
 </div>
 
-<!-- ============ 02 电脑端 · 运行状态 ============ -->
-<div class="shot">
-  <div class="cap"><b>02</b> 电脑端 — 运行状态（连接情况一目了然）</div>
-  <div class="win">
-    <div class="titlebar">
-      <div class="tb-left"><span class="app-logo">屏</span><span>无线扩展屏 · 电脑端</span></div>
-      <div class="tb-controls"><span>—</span><span>▢</span><span class="close">✕</span></div>
-    </div>
-    <div class="win-body">
-      <aside class="sidebar">
-        <div class="brand"><span class="mark">屏</span><span class="name">无线扩展屏<small>电脑端</small></span></div>
-        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>屏幕</div>
-        <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l5-5 4 3 6-8 3 3"/></svg>运行状态</div>
-        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="13" height="10" rx="2"/><rect x="16" y="8" width="6" height="9" rx="1.5"/></svg>屏幕排列</div>
-        <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none"/></svg>连接</div>
-        <div class="side-foot"><span class="dot"></span>已开启，可被连接</div>
-      </aside>
-      <main>
-        <div class="m-head">
-          <div><h2>运行状态</h2><p>2 台屏幕正在显示 · 画面实时同步</p></div>
-          <div class="m-actions"><span class="searching">在屏幕角落显示调试信息 <span class="toggle on" style="margin-left:4px"></span></span><button class="btn">打开 Windows 显示设置 ↗</button></div>
-        </div>
-
-        <div class="status-strip">
-          <span class="dot"></span><b>2 台屏幕已连接</b><span class="sep"></span>
-          <span>已运行 <span class="mono">1 小时 24 分</span></span><span class="sep"></span>
-          <span>总网速 <span class="mono">16.3 Mbps</span></span>
-          <span class="right">所有画面正常</span>
-        </div>
-
-        <div class="live-grid">
-          <section class="card live">
-            <div class="thumb">
-              <div class="grid-bg"></div>
-              <div class="mock-win mw1"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:62%"></div><div class="line" style="width:84%"></div><div class="line" style="width:48%"></div><div class="line" style="width:72%"></div><div class="line" style="width:56%"></div></div>
-              <div class="mock-win mw2"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:70%"></div><div class="line" style="width:50%"></div><div class="line" style="width:82%"></div></div>
-              <div class="badge-tl"><span class="dot"></span>客厅电视</div>
-              <div class="badge-tr">1920×1080 · 30 帧/秒</div>
-            </div>
-            <div class="live-body">
-              <div class="metrics">
-                <div class="metric hl"><div class="k">画面延迟</div><div class="v">38<small>ms</small></div></div>
-                <div class="metric"><div class="k">网络波动</div><div class="v">4.1<small>ms</small></div></div>
-                <div class="metric"><div class="k">网速</div><div class="v">8.2<small>Mbps</small></div></div>
-                <div class="metric"><div class="k">画面丢失</div><div class="v good">0.0<small>%</small></div></div>
-              </div>
-              <div class="spark"><span class="cap">延迟变化 · 近 1 分钟</span>
-                <svg viewBox="0 0 420 36" preserveAspectRatio="none"><polyline fill="none" stroke="#0f6cbd" stroke-width="1.6" points="0,24 21,22 42,25 63,20 84,23 105,19 126,22 147,24 168,21 189,18 210,22 231,25 252,23 273,20 294,22 315,26 336,23 357,21 378,19 399,22 420,20"/><polyline fill="none" stroke="rgba(15,108,189,.12)" stroke-width="6" points="0,24 21,22 42,25 63,20 84,23 105,19 126,22 147,24 168,21 189,18 210,22 231,25 252,23 273,20 294,22 315,26 336,23 357,21 378,19 399,22 420,20"/></svg>
-              </div>
-              <div class="live-foot"><span>画面 <b>30 帧/秒</b></span><span>状态 <b>流畅</b></span><span>已连接 <b>1 小时 24 分</b></span><span class="right">延迟稳定</span></div>
-            </div>
-          </section>
-
-          <section class="card live">
-            <div class="thumb" style="background:radial-gradient(420px 220px at 82% 15%,rgba(140,110,235,.38),transparent 65%),radial-gradient(380px 240px at 14% 85%,rgba(40,170,210,.34),transparent 60%),linear-gradient(140deg,#e6e2fa,#eef1fb 60%,#e4edf9)">
-              <div class="grid-bg"></div>
-              <div class="mock-win mw1" style="left:60px;top:40px;width:340px;height:150px"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:44%"></div><div class="line" style="width:78%"></div><div class="line" style="width:66%"></div><div class="line" style="width:38%"></div></div>
-              <div class="mock-win mw2" style="left:430px;top:88px;width:170px;height:108px"><div class="bar"><i></i><i></i><i></i></div><div class="line" style="width:74%"></div><div class="line" style="width:52%"></div></div>
-              <div class="badge-tl"><span class="dot" style="background:#7b61d6"></span>书房平板</div>
-              <div class="badge-tr">2560×1440 · 30 帧/秒</div>
-            </div>
-            <div class="live-body">
-              <div class="metrics">
-                <div class="metric hl"><div class="k">画面延迟</div><div class="v">44<small>ms</small></div></div>
-                <div class="metric"><div class="k">网络波动</div><div class="v">6.8<small>ms</small></div></div>
-                <div class="metric"><div class="k">网速</div><div class="v">8.1<small>Mbps</small></div></div>
-                <div class="metric"><div class="k">画面丢失</div><div class="v good">0.1<small>%</small></div></div>
-              </div>
-              <div class="spark"><span class="cap">延迟变化 · 近 1 分钟</span>
-                <svg viewBox="0 0 420 36" preserveAspectRatio="none"><polyline fill="none" stroke="#7b61d6" stroke-width="1.6" points="0,18 21,22 42,24 63,21 84,26 105,23 126,27 147,22 168,24 189,20 210,23 231,25 252,21 273,24 294,22 315,26 336,23 357,25 378,22 399,21 420,23"/><polyline fill="none" stroke="rgba(123,97,214,.14)" stroke-width="6" points="0,18 21,22 42,24 63,21 84,26 105,23 126,27 147,22 168,24 189,20 210,23 231,25 252,21 273,24 294,22 315,26 336,23 357,25 378,22 399,21 420,23"/></svg>
-              </div>
-              <div class="live-foot"><span>画面 <b>29 帧/秒</b></span><span>状态 <b>流畅</b></span><span>已连接 <b>1 小时 24 分</b></span><span class="right">延迟稳定</span></div>
-            </div>
-          </section>
-        </div>
-
-        <div class="eventbar"><b>01:24:31</b> 书房平板重新连接 <span style="color:#b9c1cc">│</span> <b>01:20:02</b> 客厅电视分辨率改为 1920×1080 <span style="color:#b9c1cc">│</span> <b>01:18:47</b> 开始连接 2 台屏幕</div>
-      </main>
-    </div>
-  </div>
-</div>
-
 <!-- ============ 03 显示端 · 配对与设置 ============ -->
 <div class="shot">
   <div class="cap"><b>03</b> 显示端 — 配对与设置（客厅电视看到的画面）</div>
@@ -454,6 +378,7 @@
             <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="t">自动连接<small>开机后自动连上已配对的电脑</small></span><span class="right"><span class="toggle on"></span></span></div>
             <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17l5-5 4 3 6-8"/></svg></span><span class="t">显示调试信息<small>在画面角落显示延迟、网速等信息</small></span><span class="right"><span class="toggle on"></span></span></div>
             <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></span><span class="t">使用显卡</span><span class="right"><span class="select">自动选择</span></span></div>
+            <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span><span class="t">解码器</span><span class="right"><span class="select">自动（推荐）</span></span></div>
             <div class="set-row"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span class="t">设备名称</span><span class="right"><span class="select">客厅电视</span></span></div>
           </div>
         </section>
@@ -517,20 +442,18 @@
         <div class="sep"></div>
         <div class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v12H4zM4 10h16"/></svg></div>
       </div>
-
-      <div class="d-pill tl"><span class="dot"></span>书房电脑 · 已连接</div>
-      <div class="d-pill tr">1920×1080 · 30 帧/秒 · 8.0 Mbps</div>
+      <div class="d-pill tr">1920×1080 · 60 帧/秒 · 10.0 Mbps</div>
 
       <div class="osd">
-        <div class="oh">调试信息<span class="r">按 F1 隐藏</span></div>
+        <div class="oh">调试信息 · 书房电脑<span class="r">按 F1 隐藏</span></div>
         <div class="big"><b>36</b><span>ms 画面延迟</span><span class="right"><span class="dot"></span>连接良好</span></div>
         <div class="segbar"><i class="s1" style="width:25%"></i><i class="s2" style="width:14%"></i><i class="s3" style="width:61%"></i></div>
         <div class="seglabel"><span><i style="background:#0f6cbd"></i>电脑处理 9 ms</span><span><i style="background:#d98a00"></i>网络传输 5 ms</span><span><i style="background:#2fa84f"></i>屏幕显示 22 ms</span></div>
         <div class="ogrid">
           <div class="ocell"><div class="k">网络波动</div><div class="v">4.1<small>ms</small></div></div>
-          <div class="ocell"><div class="k">网速</div><div class="v">8.1<small>Mbps</small></div></div>
-          <div class="ocell"><div class="k">帧率</div><div class="v">29.8<small>帧/秒</small></div></div>
-          <div class="ocell"><div class="k">画面丢失</div><div class="v" style="color:#0f7b0f">0.0<small>%</small></div></div>
+          <div class="ocell"><div class="k">网速</div><div class="v">9.8<small>Mbps</small></div></div>
+          <div class="ocell"><div class="k">帧率</div><div class="v">59.8<small>帧/秒</small></div></div>
+          <div class="ocell"><div class="k">画面丢失</div><div class="v" style="color:#0a5c0a">0.0<small>%</small></div></div>
         </div>
         <svg viewBox="0 0 360 30" preserveAspectRatio="none" style="width:100%;height:30px;display:block"><polyline fill="none" stroke="#0f6cbd" stroke-width="1.5" points="0,19 18,17 36,20 54,16 72,18 90,15 108,18 126,20 144,17 162,14 180,18 198,21 216,19 234,16 252,18 270,22 288,19 306,17 324,15 342,18 360,16"/></svg>
       </div>

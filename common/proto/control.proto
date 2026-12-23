@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Control channel messages, docs/03-protocol.md section 3.2. This file is the authoritative
+// definition; the C++ side (ed/proto/control_messages.h) is a hand written equivalent (ADR-003).
+// Framing (section 3.1): u32 little-endian length followed by one serialized Envelope; after a
+// successful AuthResult the body is sealed. Protocol version 2.
+syntax = "proto3";
+
+package ed.control;
+
+option java_package = "com.extendeddisplay.proto";
+option java_multiple_files = true;
+
+message Envelope {
+  // 10, 11 are reserved for Pause, Resume.
+  reserved 10, 11;
+
+  oneof msg {
+    Hello hello = 1;
+    PairStart pair_start = 2;
+    PairReply pair_reply = 3;
+    PairConfirm pair_confirm = 4;
+    StartStream start_stream = 5;
+    StreamStarted stream_started = 6;
+    KeyframeRequest keyframe_request = 7;
+    StatsReport stats_report = 8;
+    ConfigUpdate config_update = 9;
+    Bye bye = 12;
+    Ping ping = 13;
+    Pong pong = 14;
+    HostStats host_stats = 15;
+    PairResult pair_result = 16;
+    AuthRequest auth_request = 17;
+    AuthResult auth_result = 18;
+  }
+}
+
+message Hello {
+  uint32 protocol_version = 1;
+  string device_id = 2;
+  string device_name = 3;
+  string app_version = 4;
+  bytes identity_key = 5;   // 32 bytes
+  bytes ephemeral_key = 6;  // 32 bytes
+  uint32 pair_state = 7;    // Display only: 0 unknown, 1 waiting to pair, 2 paired, 3 in use
+  bool auto_connect = 8;    // Display only
+}
+
+// Handshake, section 2.
+message PairStart {
+  bytes ya = 1;  // 32
+}
+
+message PairReply {
+  bytes yb = 1;
+  string error = 2;
+}
+
+message PairConfirm {
+  bytes tag = 1;  // 32
+}
+
+message PairResult {
+  bytes tag = 1;
+  string error = 2;
+}
+
+message AuthRequest {
+  bytes signature = 1;  // 64
+}
+
+message AuthResult {
+  bytes signature = 1;
+  string error = 2;
+}
+
+message StartStream {
+  uint32 session_id = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 fps = 4;
+  uint32 bitrate_kbps = 5;
+  bool encrypted = 6;
+}
+
+// A non-empty error means the request was refused; udp_port is then 0.
+message StreamStarted {
+  uint32 session_id = 1;
+  uint32 udp_port = 2;
+  string error = 3;
+}
+
+message KeyframeRequest {
+  uint32 session_id = 1;
+}
+
+message StatsReport {
+  uint32 session_id = 1;
+  uint64 packets_received = 2;
+  uint64 frames_completed = 3;
+  uint64 frames_dropped = 4;
+  uint32 jitter_us = 5;
+  uint32 latency_us = 6;
+  uint32 decode_us = 7;
+  uint32 render_fps_x100 = 8;
+  uint32 recv_kbps = 9;
+}
+
+message ConfigUpdate {
+  uint32 session_id = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 fps = 4;
+  uint32 bitrate_kbps = 5;
+}
+
+// Sent by the Host every 500 ms; encoder is the configuration id of docs/02-architecture.md 3.1.
+message HostStats {
+  uint32 session_id = 1;
+  uint32 capture_to_send_us = 2;
+  uint32 sent_fps_x100 = 3;
+  string encoder = 4;
+}
+
+// Sent by the Display every 1 s (the first 5 at 100 ms intervals).
+message Ping {
+  uint64 t0_us = 1;
+}
+
+message Pong {
+  uint64 t0_us = 1;
+  uint64 host_us = 2;
+}
+
+message Bye {
+  string reason = 1;
+}

@@ -4,11 +4,11 @@
 
 ```
 Host (Windows 10/11 x64)
- ├─ UI（托盘/主窗口）：设备列表、每 Display 配置（分辨率/帧率/码率/编码器/GPU/加密）、调试开关
+ ├─ UI（托盘/主窗口，Win32 + Direct2D，ADR-006）：设备列表、每 Display 配置（分辨率/帧率/码率；显卡/编码器/加密收进「更多设置」）；不含统计界面
  ├─ Host Service：开机自启、无人值守、驱动管理、会话生命周期、看门狗
  ├─ VirtualDisplayBackend（抽象层）
- │    └─ 第三方 IddCx 虚拟显示驱动：动态添加/移除虚拟显示器、设置分辨率、查询适配器 LUID
- ├─ Capture：IddCx SwapChain 优先 / DXGI Desktop Duplication 备选
+ │    └─ 第三方 IddCx 虚拟显示驱动：连接时创建、断开时移除虚拟屏，设置分辨率（ADR-001）
+ ├─ Capture：DXGI Desktop Duplication（ADR-002）
  ├─ Encoder：硬件 MFT / NVENC / QSV / AMF（用户选 GPU）；软件回退 OpenH264
  ├─ Session × N（N ≤ 2）：每路独立配置、编码、发送、统计、加密
  └─ 网络层：mDNS 发现；TCP+TLS 控制通道（配对、配置、统计反馈）；UDP 媒体通道
@@ -19,9 +19,9 @@ Display (Windows 7~11 x64 / Android 11+)
  ├─ 发现与配对界面（显示 6 位码）、被配对与令牌保存、独占策略
  ├─ 控制/统计通道
  ├─ 媒体接收：抖动缓冲、丢包隐藏、关键帧请求
- ├─ 解码：Win10/11 D3D11+DXVA/MF；Win7 DXVA2/MF 或软解；Android MediaCodec
+ ├─ 解码（用户可选 自动/硬件/软件，见 §3.1）：Win10/11 D3D11+DXVA/MF；Win7 DXVA2/MF 或软解；Android MediaCodec
  ├─ 呈现：Win10/11 D3D11 Flip Model 全屏；Win7 D3D9Ex+EVR；Android SurfaceView 全屏
- ├─ 调试 OSD：本地叠加 延迟/抖动/带宽/帧率/丢包（不进入编码帧）
+ ├─ 调试 OSD：本地叠加 延迟/抖动/带宽/帧率/丢包（不进入编码帧），仅由 Display 本地开关控制
  └─ 开机自启、防息屏、断线重连、无人值守 / Kiosk
 ```
 
@@ -32,7 +32,9 @@ Display (Windows 7~11 x64 / Android 11+)
 ```
 /virtual-display
   /docs                协议规范、ADR、接口契约、测试计划
-  /common              C++20：协议编解码、加密(OpenSSL)、mDNS、统计、日志
+  /common              C++20：协议编解码、加密(OpenSSL)、mDNS、统计、日志（平台无关，不含 Windows 头文件）
+  /ui-win32            C++20：Host 与 Windows Display 共用的 Win32 + Direct2D 自绘 UI 库（Win7 SP1 兼容，见 ADR-006）
+  /net-win32           C++20：Host 与 Windows Display 共用的 Winsock 封装、单调时钟、控制通道（Win7 SP1 兼容）
   /host-windows        C++20 + CMake：Service、UI、Capture、Encoder、Session
   /display-windows     C++20 + CMake：接收、解码、OSD、呈现
   /display-android     Kotlin + Gradle：MediaCodec、SurfaceView、NsdManager、前台服务、Kiosk
@@ -50,12 +52,7 @@ Display (Windows 7~11 x64 / Android 11+)
 
 ```cpp
 // 虚拟显示后端：后期可替换为自研驱动
-struct IVirtualDisplayBackend {
-  virtual DisplayId addDisplay(const DisplayConfig&) = 0;   // 动态插入虚拟显示器
-  virtual void removeDisplay(DisplayId) = 0;
-  virtual void setMode(DisplayId, Width, Height, RefreshHz) = 0;
-  virtual AdapterLuid adapterOf(DisplayId) = 0;             // 虚拟屏挂在哪块 GPU
-};
+struct IVirtualDisplayBackend;   // 见 §3.3
 
 // 抓帧
 struct IFrameSource {
@@ -65,7 +62,7 @@ struct IFrameSource {
 
 // 编码
 struct IEncoder {
-  virtual void configure(const EncodeConfig&) = 0; // codec=H264, gpuLuid, w,h,fps,bitrate,cbr
+  virtual void configure(const EncodeConfig&) = 0; // codec=H264, encoderKind, gpuLuid, w,h,fps,bitrate,cbr
   virtual void encode(FrameView, IEncodedCallback) = 0; // 输出 Annex-B NAL + 时间戳
   virtual void setBitrate(uint32_t kbps) = 0;
   virtual void requestIDR() = 0;
@@ -82,23 +79,202 @@ struct ISession {
 ### Display 端
 
 ```kotlin
-interface IDecoder { fun configure(codec, w, h, adapterLuid?); fun submit(nal, pts); fun release() }
+interface IDecoder { fun configure(codec, decoderKind, w, h, adapterLuid?); fun submit(nal, pts); fun release() }
 interface IPresenter { fun present(texture, pts); fun showOsd(Stats); fun enterKioskFullscreen() }
 interface IReceiver { fun start(port); fun onPacket(pkt); val stats: LinkStats }
 interface ITrustStore { fun isPaired(hostId): Boolean; fun ownerHost(): HostId?; fun bind(hostId) }
 ```
 
+### 3.1 编码器与解码器选择
+
+选择逻辑为平台无关的纯函数，放在 `common`（`ed/codec/codec_options.h`），两端 UI 与后续真实编解码模块共用。视频格式固定为 H.264，编码器/解码器的选择不影响协议。
+
+**编码器（Host，每路独立）**
+
+| 枚举 / 配置标识 | 界面文案 | 何时列出 |
+|---|---|---|
+| `Auto` / `auto` | 自动（推荐） | 始终，默认 |
+| `Nvenc` / `nvenc` | NVIDIA 硬件编码 | 所选显卡为 NVIDIA |
+| `Qsv` / `qsv` | Intel 硬件编码 | 所选显卡为 Intel |
+| `Amf` / `amf` | AMD 硬件编码 | 所选显卡为 AMD |
+| `SystemHardware` / `mft` | 系统硬件编码 | 所选显卡为上述任一厂商（硬件 MFT） |
+| `Software` / `software` | 软件编码 | 始终（OpenH264） |
+
+- 显卡为「自动选择」时，按本机全部显卡的并集列出；此时指定某厂商编码器，即使用该厂商的显卡。
+- 自动顺序：厂商编码器（多显卡时按显卡枚举顺序）→ 系统硬件编码 → 软件编码。
+- 切换显卡后，原选择若不再可用，则重置为「自动」。
+
+**解码器（Display）**
+
+| 枚举 / 配置标识 | 界面文案 | 何时列出 |
+|---|---|---|
+| `Auto` / `auto` | 自动（推荐） | 始终，默认 |
+| `Hardware` / `hardware` | 硬件解码 | 本机有硬件显卡 |
+| `Software` / `software` | 软件解码 | 始终 |
+
+- 自动顺序：硬件解码 → 软件解码。
+
+**共同规则**
+
+- 选择「软件」时不使用显卡，「使用显卡」置灰不可点，但保留原值，改回后恢复。
+- 指定项在运行时初始化失败：回退到自动顺序并记录事件，不中断连接。
+- 未知的配置标识按 `auto` 处理。
+- 传给选择函数的显卡列表只含**实际探测到 H.264 硬件编码器**的显卡（枚举硬件 MFT）。例如 Quadro P520 没有 NVENC，选中它时只列出「自动」和「软件编码」。
+- 显卡列表去重：虚拟显示驱动（IddCx）会让 DXGI 多报一条与所挂显卡硬件标识（vendor / device / subsystem / revision）完全相同的适配器，只保留先枚举到的一条。代价是两块完全相同的物理显卡也只显示一条。
+
+### 3.2 M0 模块与线程（Windows）
+
+M0 目标是闭环：抓屏 → 编码 → UDP → 解码 → 呈现，外加控制通道与真实 OSD。M0 **不含配对、认证、加密和 mDNS**（M2），通过手动输入地址连接；虚拟显示驱动接入前，抓取现有显示器。
+
+**`common`**：`ed/proto/control_messages.h`，消息结构体与 `encodeMessage / decodeMessage`（`docs/03-protocol.md` §3.2）。
+
+**`net-win32`（`ed::net`，Win7 兼容）**
+
+```cpp
+std::uint64_t nowUs();                      // QPC 单调微秒
+struct Endpoint { std::uint32_t ip; std::uint16_t port; }; // 主机字节序；parse("a.b.c.d[:port]") / toString
+class UdpSocket  { bool bind(port); bool connect(Endpoint); bool send(span); int recv(span, timeoutMs, Endpoint* from); void close(); port localPort(); };
+class ControlListener { bool listen(port); std::unique_ptr<ControlChannel> accept(timeoutMs); void close(); };
+class ControlChannel {                      // TCP + 分帧；内部一个接收线程
+  static std::unique_ptr<ControlChannel> connect(Endpoint, timeoutMs, std::string* error);
+  void start(std::function<void(const proto::ControlMessage&)> onMessage, std::function<void(std::string reason)> onClosed);
+  bool send(const proto::ControlMessage&);  // 线程安全
+  void close(); Endpoint peer();
+};
+```
+
+**`host-windows/core`（`ed_host_core`，Win10）**
+
+```cpp
+struct GpuInfo { std::wstring name; codec::GpuVendor vendor; LUID luid; bool h264Encoder; };
+std::vector<GpuInfo> enumerateGpus();       // 按 §3.1 去重，并探测硬件 H.264 MFT
+struct OutputInfo { std::wstring deviceName; LUID adapter; RECT rect; bool primary; };
+std::vector<OutputInfo> enumerateOutputs();
+
+struct CapturedFrame { ComPtr<ID3D11Texture2D> texture; std::uint64_t captureUs; bool changed; };  // BGRA，含鼠标指针
+struct IFrameSource { virtual bool start(const OutputInfo&, std::string* err)=0; virtual std::optional<CapturedFrame> acquire(int timeoutMs)=0; virtual ID3D11Device* device()=0; };
+
+struct EncodeConfig { codec::EncoderKind encoder; std::optional<LUID> gpu; int width, height, fps; int kbps; };
+struct EncodedFrame { std::vector<std::uint8_t> annexB; bool keyframe; std::uint64_t captureUs; std::uint64_t encodedUs; };
+struct IEncoder { virtual bool configure(ID3D11Device* source, const EncodeConfig&, std::string* err)=0;
+                  virtual bool encode(const CapturedFrame&, const std::function<void(EncodedFrame&&)>&)=0;
+                  virtual void requestIdr()=0; virtual bool setBitrate(int kbps)=0; virtual codec::EncoderKind active() const=0; };
+```
+
+**`display-windows/core`（`ed_display_core`，Win7 可加载）**
+
+```cpp
+struct DecodeConfig { codec::DecoderKind decoder; std::optional<LUID> gpu; int width, height; };
+struct IDecoder  { virtual bool configure(const DecodeConfig&, std::string* err)=0; virtual bool decode(span annexB, bool keyframe, int64 tag, const DecodedSink&)=0; virtual codec::DecoderKind active() const=0; };
+struct IPresenter { virtual bool attach(HWND)=0; virtual PresentResult present(const DecodedFrame&)=0; // 等比缩放留黑边
+                    virtual void setOverlay(const OverlayBitmap*)=0;                                   // 预乘 BGRA，由呈现线程混合
+                    virtual void setVsync(bool on)=0; };                                               // 任意线程；下一次呈现生效；默认开
+```
+
+- Host 每路两个线程：媒体线程（抓取 → 编码 → 分片发送，按目标帧率节拍；画面静止时重复上一帧，保证丢包后可恢复）与控制线程。抓取和编码在不同显卡时经系统内存拷贝，并记录一条警告。
+- Display：UDP 接收线程 → 解码与呈现线程（只保留最新帧，不排队）；UI 线程每 500 ms 把 OSD 画成位图交给 `setOverlay`，开关切换时立即更新。
+- 呈现与垂直同步（R13）：翻转模型交换链（3 个缓冲）开启时用 `Present(0, 0)`，由合成器按刷新同步；关闭时在系统支持时带 `DXGI_PRESENT_ALLOW_TEARING` 立即呈现。旧的 bitblt 交换链（Win7 等）开启时 SyncInterval 为 1、关闭时为 0。切换不重建交换链、不断流。
+- 解码只从关键帧开始；`Reassembler::keyframeNeeded()` 为真时经控制通道请求关键帧，最多每 200 ms 一次。
+- M0 编解码走 Media Foundation，见 ADR-007。
+- **发送节拍**：有新画面且距上次编码已满一个帧间隔（容差 2 ms）时立即编码；未满则等到满再取最新画面；一个帧间隔内没有新画面则重复上一帧。
+
+**M0 阶段的界面规则**：界面不得暗示尚未实现的能力已经可用。
+
+| 位置 | M0 真实运行时的表现 |
+|---|---|
+| 电脑端 · 连接 | 只有「手动输入地址」可用；「附近的屏幕」显示「自动查找还在开发中，请先手动输入地址」 |
+| 电脑端 · 屏幕 | 列出连接过的屏幕（存盘）；没有时显示空状态和「添加屏幕」。已连接的卡片提示「目前显示的是主屏画面」。同时只能连 1 台 |
+| 电脑端 · 视频加密、断开后保留屏幕 | 开关置灰并关闭，说明为「即将支持」 |
+| 显示端 · 右侧大卡片 | 不显示配对码，改为大字显示本机地址和操作说明，并注明「配对功能还在开发中，目前同一网络里的电脑都可以连接这台屏幕」 |
+| 显示端 · 开机自动启动、自动连接 | 开关置灰并关闭，说明为「即将支持」 |
+
+`--screenshot` 与 `--demo` 仍使用模拟数据，外观与效果图一致。
+
+**设置与日志**：目录 `%LOCALAPPDATA%\ExtendedDisplay`（环境变量 `ED_DATA_DIR` 可改）。设置为 `host.json`、`display.json`，先写临时文件再替换；损坏时改名备份并用默认值。日志为 `logs\host-*.jsonl`、`logs\display-*.jsonl`，每 500 ms 一行，各保留最近 10 个文件，不记录画面内容。
+
+### 3.3 M1/M2 模块与规则（Windows）
+
+本节生效后取代 §3.2 中「M0 阶段的界面规则」一表；§3.2 其余内容继续有效。
+
+**虚拟屏（`host-windows/core`，`ed/host/virtual_display.h`，依据 ADR-001）**
+
+```cpp
+struct VirtualScreen { int slot; std::wstring deviceName; RECT rect; int width, height, refreshHz; };   // deviceName 交给 DXGI
+struct IVirtualDisplayBackend {
+  virtual int slots() = 0;                                       // 0 = 驱动未安装或不可用
+  virtual std::optional<VirtualScreen> add(int slot, int width, int height, int refreshHz, std::string* err) = 0;
+  virtual bool setMode(int slot, int width, int height, int refreshHz, std::string* err) = 0;
+  virtual void remove(int slot) = 0;
+  virtual void removeAll() = 0;
+  virtual std::optional<VirtualScreen> find(int slot) = 0;       // 不在桌面时为空
+};
+```
+
+- 帧率可选 30 / 60 / 75，默认 60。虚拟屏刷新率随之确定：选 75 时为 75 Hz，否则为 60 Hz（30 帧时桌面仍更顺滑、取帧等待更短）；连接中改帧率时用 `setMode` 切换。
+- 75 Hz 模式由 0.2.2 起的组件配置提供，装好后写注册表 `Modes` = 1。`Design` = 2 但没有 `Modes` 的旧组件**照常可用**（`slots()` 仍为 2），只是最高 60 Hz；系统不接受 75 Hz 时退回 60 Hz 并记日志，不得因此失去虚拟屏。
+- 存盘的旧设置：`host.json` 用 `defaults` 字段记录默认值版本。没有该字段时，仍是旧默认值（30 帧且 8000 kbps）的屏幕改为新默认值（60 帧、10000 kbps），只做一次；不在 30 / 60 / 75 之内的帧率取最接近的一档。
+- 首次加入时放在主屏右侧并顶边对齐，已被占用则继续向右；之后沿用用户调整过的位置：由后端记录并交给 Host 存盘（虚拟屏在桌面中时从不写入 Windows 的显示配置数据库，否则没有 Host 时虚拟屏也会自己回来，因此不能靠 Windows 记忆）。原位置放不下时回到默认放法。
+- 任何操作只改虚拟屏自己的路径，**不得改变实体屏的位置、分辨率、主屏或缩放**；`add` / `remove` 前后比较实体屏路径，不一致则恢复。
+- 每个已保存的屏幕固定占用一个屏位（存盘），保证重连后窗口布局不乱。
+- **动态增删**：没有连接时 Windows 里不存在任何虚拟屏。`add` 经系统服务 `ExtendedDisplayScreens` 创建设备，`remove` 移除它；Host 退出或崩溃时管道断开，服务立即移除（ADR-001）。`slots()` 为 2 表示服务和驱动已安装。
+- 用户在 Windows 中改了虚拟屏分辨率：抓屏源重建后按配置的推流分辨率缩放，不断流。
+- 虚拟屏被系统移出桌面（睡眠、插拔显示器、Win+P 等）时自动加回，用原位置；加回被拒绝（如锁屏）则每 2 s 重试。60 s 内第 4 次被移出就不再加回，改抓主屏并在卡片上说明「扩展屏被系统关闭了，现在显示的是主屏画面」，用户重新连接时再试。用户用 Win+P 改成「复制」时不干预，继续抓取。
+- 没有驱动时照常可以连接，显示主屏画面，卡片上说明原因。
+
+**会话**
+
+- 每个屏幕一个 `HostSession`，最多 2 个同时连接；第 3 个「连接」按钮提示「最多同时连接 2 台屏幕」。
+- 状态：未连接 / 正在连接 / 已连接 / **正在重新连接**。非用户主动的中断（`ConnectionLost`、`ConnectFailed`、`PeerClosed` 且原因为退出）自动重连：1、2、5、10 s，之后每 10 s，直到成功或用户点「断开连接」。`not_paired`、`not_owner`、`VersionMismatch` 不重试。
+- 重连期间虚拟屏保留 30 s（窗口不会跳回主屏）；超过 30 s 或用户点「断开连接」时移除。「断开后保留屏幕」选项已取消（2026-12-22），旧存盘里的 `keep_screen` 忽略。
+- 重连时先用上次地址，同时打开发现，按设备 id 更新地址。
+- Host 启动后自动连接「上次退出时处于连接状态」且显示端允许自动连接（`auto`）的屏幕。
+- 推流期间两端都阻止系统休眠；显示端同时保持屏幕常亮。
+
+**显示端**
+
+- 监听、握手、配对门控、独占、取代旧连接按 `docs/03-protocol.md` §2。解绑立即断开并换码。
+- 开机自动启动：两端都写 `HKCU\…\Run`，参数 `--autostart`（最小化启动，连接到来时恢复并全屏）。登录前运行需要系统服务，不在本阶段。
+
+**系统栏图标（两端，`ui-win32` 的 `ed::ui::TrayIcon`）**
+
+- 有窗口的运行才有图标（含 `--demo`、`--autostart`）；命令行运行（电脑端 `--connect`、显示端 `--duration`）和 `--screenshot` 没有，关闭行为照旧。`--autostart` 仍为最小化启动。
+- 用户关闭（右上角「关闭」、Alt+F4、任务栏「关闭窗口」）只隐藏窗口（任务栏里也消失），进程、连接和推流继续。本次运行第一次隐藏时气泡提示「无线扩展屏还在运行」「已隐藏到系统栏，双击图标可以重新打开；要退出请右键点图标」。图标添加不上时先重试，仍失败则改为最小化，绝不隐藏得找不回来。直接收到的 `WM_CLOSE`（taskkill、脚本）照旧真正退出。
+- 资源管理器重启（`TaskbarCreated`）后重新添加图标。
+- 单击或双击图标、菜单「打开主界面」、再次启动程序都能唤出窗口（还原最小化并置前）。
+- 右键菜单为系统原生菜单：「打开主界面」（默认项）/「退出」（走完整退出流程：电脑端发 Bye、移除虚拟屏）。电脑端两者之间有「显示屏」子菜单。
+- 电脑端「显示屏」列出已配对且在线的显示端：未连接的点一下即连接；「名称（已连接）」打勾、置灰；「名称（正在连接…）」「名称（正在重新连接…）」置灰（重新连接中的只在发现得到时列出）；没有时显示「没有在线的显示屏」。未配对、属于其他电脑、协议版本不同的不列出；从列表中删除过但仍信任的照常列出。
+- 从菜单连接：当场失败或要重新输入配对码时打开主窗口（配对码对话框或卡片提示所在的页）；之后才失败时气泡「没有连上“名称”」+ 原因，点气泡打开主窗口；之后才需要配对码时打开主窗口；成功不打扰。
+- 后台发现：有图标的电脑端在「至少一台受信任的显示端没有处于已连接」时保持发现；全部已连接时停止，推流期间不产生多播。隐藏窗口时不再因停在「连接」页而发现。
+- 显示端：画面中关闭时先离开画面再隐藏，连接保持；隐藏期间会话结束、设置变化不会让窗口弹出。从系统栏打开时若正在接收画面直接回到画面，否则为主界面。新的会话开始时窗口自动显示、置前并全屏。
+
+**界面规则**
+
+| 位置 | 表现 |
+|---|---|
+| 两端 · 主窗口 | 固定 896×560（逻辑像素，按 DPI 缩放；工作区放不下时缩小）：不能拖边框改大小、不能最大化（双击标题栏、贴靠、Win+方向键、系统菜单、「以最大化方式运行」都无效），可最小化和移动；标题栏只有最小化和关闭两个按钮。显示端画面的全屏照常，退出后回到固定尺寸；电脑端没有 F11 全屏 |
+| 电脑端 · 连接 · 附近的屏幕 | 名称 + 状态 + 按钮：`pairing` →「可配对」/「配对」；自己已配对 →「已配对」/「连接」（已连接则显示「已连接」，无按钮）；其他 →「已被其他电脑使用」，无按钮；协议版本不同 →「版本不同，请更新软件」，无按钮。没有结果时「没有找到屏幕，请确认两台设备在同一个网络」 |
+| 电脑端 · 配对码对话框 | 标题「输入“客厅电视”上显示的 6 位数字」，六个数字格，支持粘贴、退格，满 6 位自动提交；忙碌时显示「正在配对…」；错误：「配对码不对，请再试一次」「尝试次数太多，请 1 分钟后再试」「连不上这台屏幕」等。手动输入地址遇到未配对的显示端时也弹出它 |
+| 电脑端 · 屏幕 | 未安装驱动时顶部一张提示卡：「还差一步：安装扩展屏组件」「安装后，连接的屏幕才会成为独立的扩展屏；现在显示的是主屏画面」+「安装」按钮（触发管理员确认）；安装中、失败、需要重启各有文案。服务缺失或被停用、驱动包缺失时改为「扩展屏组件没有正常运行」+「修复」（重新安装）；旧设计的组件显示「扩展屏组件需要更新」「更新后，连接的屏幕才会成为独立的扩展屏；现在显示的是主屏画面」+「更新」；只缺 75 Hz 模式的组件显示同一标题，正文为「更新后可以使用 75 帧/秒；现在最高 60 帧/秒」+「更新」，扩展屏照常工作。此页不再放「屏幕排列」卡片（已有单独页面） |
+| 电脑端 · 屏幕排列 | 按 Windows 里的真实位置绘制（实体屏 + 虚拟屏），`WM_DISPLAYCHANGE` 时刷新 |
+| 电脑端 · 更多设置 | 只有「使用显卡」「编码器」「视频加密」 |
+| 电脑端 · 关于 | 增加「开机自动启动」开关（默认关闭） |
+| 显示端 · 主界面 | 效果图 v5/01～03。单列三段：顶部状态条（设备名、「已联网」、连接状态胶囊、「设置」），中间大卡片，底部已配对的电脑（仅已配对时显示，未配对时中间卡片占满）。名称过长用省略号 |
+| 显示端 · 未配对 | 中间卡片显示配对码（3+3 分组）、倒计时、已试次数、「换一个码」和本机地址；锁定时数字显示为 –，隐藏倒计时和按钮，显示「尝试次数太多，请稍候 NN 秒」 |
+| 显示端 · 已配对 | 中间卡片显示「等待“书房电脑”连接」和本机地址；收到画面前为「“书房电脑”已连接」「正在等待电脑传送画面…」；传送画面时为「电脑已连接」和「返回画面」。底部条显示真实名称、「上次连接 …」/「已连接 · 地址」/「还没有连接过」和「取消配对」（先确认） |
+| 显示端 · 网络异常与提示 | 没有网络：胶囊「未联网」、状态「没有网络」；无法接收连接：胶囊和状态为「无法连接」「无法接收连接」；两种情况都不显示配对码和地址。多个地址时其余列在「连不上时再试：」后；上一次连接结束的原因用警告色显示在中间卡片里（已连接时不显示） |
+| 显示端 · 设置 | 效果图 v5/04。「设置」打开窗口内模态对话框，分「画面」（全屏显示、垂直同步、显示调试信息、使用显卡、解码器）和「启动与连接」（开机自动启动、自动连接、设备名称），修改后立即生效，底部为版本号和「完成」。「垂直同步」默认打开，「开机自动启动」默认关闭，「自动连接」默认打开。设备名称就地编辑：Enter 或失去焦点保存、Esc 取消、空名不保存、最多 24 字。只能用「完成」、✕、Esc 关闭（编辑名称时 Esc 只取消编辑，下拉列表打开时只关列表）；对话框打开时标题栏的最小化和关闭照常可用；新的会话开始时自动关闭 |
+
 ## 4. 关键兼容性方案
 
 | 场景 | 方案 |
 |---|---|
-| Win10/11 Host 虚拟屏 | 第三方 IddCx VDD：连接时动态加屏、设置模式，断开移除（可配置保留）；驱动所挂 GPU 通过后端查询并作为默认编码 GPU |
-| Win10/11 抓帧 | 优先 IddCx SwapChain 直取帧；DXGI Desktop Duplication 作为备选/回退 |
+| Win10/11 Host 虚拟屏 | 第三方 IddCx VDD：连接时动态加屏、设置模式，断开移除；驱动所挂 GPU 通过后端查询并作为默认编码 GPU |
+| Win10/11 抓帧 | DXGI Desktop Duplication（ADR-002） |
 | Win10/11 Display | D3D11 + DXVA/MF 硬解，Flip Model 全屏，低延迟队列 |
 | Win7 Display | Media Foundation H.264（DXVA2 硬解优先、软解兜底），D3D9Ex + EVR 呈现；内置 mDNS 与 OpenSSL；启动项/计划任务实现自启 |
 | Android 11+ Display | MediaCodec H.264 低延迟模式 + SurfaceView；NsdManager mDNS；前台服务 + 开机广播 + 保持常亮；电视/盒子引导到 Kiosk/设备管理员模式（普通 APK 无法保证静默自启，需在文档中说明） |
 | 多 GPU | DXGI 枚举适配器展示给用户；若编码 GPU 与虚拟屏所在 GPU 不同，使用跨适配器共享纹理拷贝并给出警告 |
-| 双 Display | 每路独立 `ISession`；2×8 Mbps + 协议开销约 17~19 Mbps，落在 20 Mbps 要求内 |
+| 双 Display | 每路独立 `ISession`；2×10 Mbps + 协议开销约 21~24 Mbps，要求网络 30 Mbps 以上 |
 | DRM 内容 | 受保护视频在虚拟屏上会黑屏，属 Windows 限制，产品说明中注明 |
 
 ## 5. 性能监控指标
@@ -107,11 +283,11 @@ interface ITrustStore { fun isPaired(hostId): Boolean; fun ownerHost(): HostId?;
 - 帧率（发送 / 接收 / 渲染）、丢帧、关键帧请求次数。
 - 带宽（瞬时 / 平均）、丢包率、抖动、RTT。
 - 编码器 / 解码器耗时、GPU 名称与占用。
-- 后台：JSONL / CSV 落盘；OSD：Display 本地叠加，调试模式下开启。
+- 后台：两端各自以 JSONL 落盘（`%LOCALAPPDATA%\ExtendedDisplay\logs`）；OSD：Display 本地叠加，由 Display 的「显示调试信息」开关或 F1 控制，位于画面左上角、背景半透明。Host 不显示统计数据。
 
 ## 6. 目标指标
 
-- 1080p30 H.264 8 Mbps，同子网有线/良好 Wi-Fi 下端到端中位延迟 < 80 ms（Win10/11），Win7 / Android < 100 ms。
+- 1080p60 H.264 10 Mbps，同子网有线/良好 Wi-Fi 下端到端中位延迟 < 80 ms（Win10/11），Win7 / Android < 100 ms。
 - 硬件编解码时 CPU 占用 < 15%。
 - 2 路 Display 并发稳定，2% 丢包下画面可用。
 

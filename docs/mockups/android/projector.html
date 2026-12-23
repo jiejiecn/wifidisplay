@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无线扩展屏 · Android 投影仪交互原型</title>
+<style>
+* { box-sizing: border-box }
+body { margin:0; background:#080d18; color:#f5f8ff; font-family:'HarmonyOS Sans SC','Microsoft YaHei',sans-serif }
+button { font:inherit; background:none; color:inherit; border:0; padding:0; cursor:pointer }
+#frame { position:relative; width:min(100%,calc((100dvh - 112px)*16/9)); margin:auto; aspect-ratio:16/9; overflow:hidden; outline:none }
+#screen { position:absolute; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; background:#070d20; --mint:#90ffed; --soft:#c0cde4 }
+#screen * { user-select:none }
+#screen img.scene { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+#screen .row { display:flex; align-items:center }
+#screen .icon { width:1.1em; height:1.1em; flex:none; display:block }
+#screen .top { position:absolute; left:108px; right:111px; top:64px; justify-content:space-between }
+#screen .top img { width:303px }
+#screen .network { gap:18px; font:500 32px 'Segoe UI',sans-serif; text-shadow:0 2px 12px #040a26 }
+#screen .network b { margin-left:15px; padding-left:33px; border-left:2px solid #ffffff4d; font-weight:600; line-height:1 }
+#screen .intro { position:absolute; top:260px; left:134px }
+#screen .status { color:var(--mint); font-size:30px; gap:18px; letter-spacing:2px }
+#screen .dot { display:inline-block; width:15px; height:15px; background:var(--mint); border-radius:50%; box-shadow:0 0 0 8px #80ffe817,0 0 24px #4fffe68c; margin:0 6px }
+#screen h1, #screen h2, #screen p { margin:0 }
+#screen h1 { font-size:78px; letter-spacing:1px; margin:25px 0 22px; line-height:1.25 }
+#screen .steps { color:var(--soft); font-size:37px; line-height:1.5 }
+#screen .steps strong { color:#fff; font-weight:600 }
+#screen .code { margin:14px 0 15px -6px; display:flex; gap:54px; font:600 164px/1.18 'Segoe UI',sans-serif; letter-spacing:12px; font-variant-numeric:tabular-nums; color:var(--mint); text-shadow:0 0 60px #65ffeb29 }
+#screen .timer { color:var(--soft); font-size:30px; gap:15px; font-variant-numeric:tabular-nums }
+#screen .ring { width:31px; aspect-ratio:1; border-radius:50%; background:conic-gradient(var(--mint) var(--progress), #6e869b55 0); mask:radial-gradient(closest-side,transparent 71%,black 75%) }
+#screen .actions { position:absolute; bottom:112px; left:134px; gap:30px }
+#screen .action { justify-content:center; height:94px; border-radius:60px; padding:0 42px; gap:18px; background:#ffffff13; box-shadow:inset 0 0 0 2px #e6eeff29; font-size:33px; font-weight:600 }
+#screen .focused { background:#f6faff!important; color:#07162b; box-shadow:0 0 0 4px #0e2037,0 0 0 8px #78f2e7,0 8px 38px #48fff72e!important }
+#screen .hints { gap:30px; color:#d6e0f1; font-size:27px }
+#screen .pair-hints { position:absolute; bottom:137px; right:115px }
+#screen .hint { display:inline-flex; align-items:center; gap:12px }
+#screen kbd { display:inline-flex; justify-content:center; align-items:center; height:42px; min-width:48px; padding:0 10px; border:2px solid #c6d4e6ad; border-radius:13px; font:600 23px 'Segoe UI',sans-serif; color:#f8fbff }
+#screen kbd .icon { width:29px; height:29px }
+#screen .shade { position:absolute; inset:0; background:linear-gradient(90deg,#040b190c 12%,#03091819 47%,#0309169e) }
+#screen .panel { position:absolute; right:82px; top:60px; bottom:60px; width:642px; padding:60px 46px 47px; border-radius:44px; box-shadow:inset 0 0 0 2px #d8eaff24,0 15px 76px #0409145e; background:linear-gradient(155deg,#151f36f5,#080f20fa 85%); backdrop-filter:blur(36px); display:flex; flex-direction:column }
+#screen .panel h2 { font-size:54px; line-height:1.3; gap:22px; margin:0 10px }
+#screen .panel h2 .icon { width:46px; height:46px }
+#screen .desc { margin:18px 10px 44px; color:#c3d0e6; font-size:29px; gap:17px; line-height:1.5 }
+#screen .choice { width:100%; height:112px; margin:0 0 18px; border-radius:24px; padding:0 30px; text-align:left; gap:22px; font-size:34px; background:#b2c8ff11; flex-shrink:0 }
+#screen .choice>.icon { width:40px; height:40px }
+#screen .choice .label { font-weight:600; white-space:nowrap }
+#screen .value { margin-left:auto; font-size:28px; color:#c4d2eb; gap:10px; white-space:nowrap }
+#screen .focused .value, #screen .option.focused small { color:#34516b }
+#screen .toggle { width:75px; height:43px; border-radius:26px; background:#74859c; display:flex; align-items:center; padding:6px; margin-left:8px }
+#screen .toggle:after { content:''; width:31px; height:31px; border-radius:50%; background:white }
+#screen .toggle.on { background:#128477; justify-content:flex-end }
+#screen .separator { height:2px; background:#d8e5ff23; margin:20px 8px 33px }
+#screen .choice.unpair { background:transparent; font-size:31px; color:#ffd1c5; height:94px }
+#screen .choice.unpair.focused { color:#993015 }
+#screen .panel .hints { margin-top:auto; justify-content:space-between; padding:0 9px; font-size:26px; gap:8px }
+#screen .option { height:139px; justify-content:space-between }
+#screen .option small { display:block; margin-top:8px; font-size:27px; font-weight:400; color:#bdcce4 }
+#screen .radio { width:36px; height:36px; border:3px solid #98a9bf; border-radius:50%; display:grid; place-items:center }
+#screen .radio.checked { border-color:var(--mint); color:var(--mint) }
+#screen .radio.checked:after { content:''; width:18px; height:18px; border-radius:50%; background:currentColor }
+#screen .focused .radio { border-color:#4b617a }
+#screen .focused .radio.checked { color:#057968; border-color:currentColor }
+#screen .names .choice { height:100px; margin-bottom:17px }
+#screen .note { color:#c2cfe4; font-size:27px; margin:16px 12px 0; line-height:1.55 }
+#screen .osd { position:absolute; left:85px; top:65px; width:493px; padding:30px 36px; border-radius:26px; background:#061022e6; backdrop-filter:blur(20px); box-shadow:inset 0 0 0 2px #ffffff24; font-size:27px; font-variant-numeric:tabular-nums }
+#screen .osd header { gap:16px; font-size:31px; font-weight:600 }
+#screen .osd header .icon { color:var(--mint) }
+#screen .osd .sub { margin:15px 0 23px; font:26px 'Segoe UI',sans-serif; color:#bed0eb }
+#screen .metrics { display:grid; grid-template-columns:1fr 1fr; gap:19px 26px; color:#c6d3ea; padding:23px 0; border-block:2px solid #d7ebff21 }
+#screen .metrics b { display:block; color:white; font:600 42px/1.25 'Segoe UI',sans-serif }
+#screen .metrics b span { font-size:25px; font-weight:400 }
+#screen .metrics b.primary { color:var(--mint) }
+#screen .graph { display:block; width:100%; height:72px; margin-top:19px }
+#screen .legend { justify-content:space-between; margin-top:8px; color:#d2dbed; font-size:24px }
+#screen .toast { position:absolute; bottom:84px; left:50%; transform:translateX(-50%); padding:21px 34px; background:#081225ef; border-radius:50px; font-size:30px; gap:15px }
+nav,footer { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; align-items:center; margin:14px auto; font-size:15px }
+nav button { padding:8px 16px; border-radius:24px; color:#c2cee0; background:#152034 }
+nav button[aria-pressed=true] { color:#102440; background:#98f5e8; font-weight:bold }
+footer { color:#aabbcf; font-size:14px; margin:0 12px; text-align:center }
+@media(max-width:700px){ nav button { font-size:13px; padding:7px 11px } }
+</style>
+<main id="frame" tabindex="0" aria-label="投影仪界面"><div id="screen">
+  <img class="scene" src="dusk.webp" alt="电脑全屏画面：日落山湖">
+  <img class="scene" id="orbit" src="orbit.webp" alt="">
+  <div id="content"></div>
+</div></main>
+<nav aria-label="效果图切换"></nav>
+<footer>交互演示 · 选择「全屏」模拟电脑配对成功。方向键移动，Enter 确认或打开菜单，Esc 返回。点击画面也可打开菜单。</footer>
+<script>
+const frame = document.querySelector('#frame');
+const screenArea = document.querySelector('#screen');
+const content = document.querySelector('#content');
+const nav = document.querySelector('nav');
+function fit() { screenArea.style.transform = `scale(${frame.clientWidth/1920})`; }
+new ResizeObserver(fit).observe(frame);
+fit();
+
+const symbols = {
+  wifi: 'M2 8Q12 -1 22 8M5.5 12Q12 6 18.5 12M9 16Q12 13 15 16M12 20h.01',
+  settings: 'M9.6 2h4.8l.7 2.8 1.9 1.1 2.8-.8 2.4 4.1-2.1 2v2l2.1 1.8-2.4 4.1-2.8-.8-1.9 1.1-.7 2.6H9.6L9 19.4l-2-1.1-2.8.8L1.8 15l2.1-1.8v-2l-2.1-2 2.4-4.1 2.8.8 2-1.1Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0',
+  refresh: 'M20.5 9a9 9 0 0 0-15-3L3 9m0-6v6h6m-5.5 6a9 9 0 0 0 15 3l2.5-3m0 6v-6h-6',
+  activity: 'M2 12h5l3-9 4.5 18 3-9H22',
+  chip: 'M7 5h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2V7q0-2 2-2ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  projector: 'M4 7h16q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM5 19v2m14-2v2M5 12h3m-3 3h3m11-2a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M6 3h12',
+  unlink: 'M9 15l6-6M7 10l-2 2a5 5 0 1 0 7 7l2-2M10 7l2-2a5 5 0 1 1 7 7l-2 2M4 4l2 2m12 12 2 2',
+  right: 'M9 5l7 7-7 7', back: 'M9 5l-7 7 7 7M2 12h19',
+  return: 'M9 4l-6 6 6 6M3 10h12a5 5 0 0 1 0 10h-3',
+  vertical: 'M7 8l5-5 5 5M7 16l5 5 5-5', horizontal: 'M8 7l-5 5 5 5M16 7l5 5-5 5'
+};
+const icon = key => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[key]}"/></svg>`;
+const hint = (key, label) => `<span class="hint"><kbd>${key==='OK' ? key : icon(key)}</kbd>${label}</span>`;
+const names = ['客厅投影仪','卧室投影仪','书房投影仪','影音室投影仪','会议室投影仪'];
+const decoders = ['自动','硬件解码','软件解码'];
+const tips = ['优先使用硬件解码','减少处理器负担','硬解花屏时可尝试'];
+const scenes = ['配对','全屏','显示设置','调试信息','解码器','设备名称'];
+let connected = false, debug = false, page = 'home', focusIndex = 0;
+let device = 0, decoder = 0, code = '482913', expiry = Date.now()+120000;
+let hideHint;
+
+function pairing() {
+  return `<div class="top row"><img src="../v4/identity/cosmos/logo-dark.svg" alt="无线扩展屏">
+    <div class="network row">${icon('wifi')} 192.168.31.227 <b>20:36</b></div></div>
+    <div class="intro"><div class="status row"><span class="dot"></span>等待配对</div>
+      <h1>在电脑上输入配对码</h1>
+      <p class="steps">点击「添加屏幕」，选择<strong>「${names[device]}」</strong></p>
+      <div class="code"><span>${code.slice(0,3)}</span><span>${code.slice(3)}</span></div>
+      <div class="timer row"><span class="ring"></span><span id="clock"></span></div>
+    </div><div class="actions row">
+    <button class="action row" data-action="settings">${icon('settings')}显示设置</button>
+    <button class="action row" data-action="refresh">${icon('refresh')}更换配对码</button></div>
+    <div class="hints pair-hints row">${hint('horizontal','选择')}${hint('OK','确认')}</div>`;
+}
+
+function statistics() {
+  const values = [['画面延迟','24','ms'],['帧率','60','FPS'],['占用网速','9.8','Mbps'],['网络波动','2.1','ms'],['丢包率','0.0','%'],['解码耗时',decoder===2?'8.4':'3.2','ms']];
+  const samples = [25,26,24,24,23,26,22,24,25,23,24,28,25,25,24,23,25,24,24,26,24,21,25,25,24,26,25,27,24,24,25,24,23,24,22,25,28,25,25,24,24,25,30,26,25,24,23,25,23,23,24,26,24,23,24,24,23,26,24,24];
+  const line = samples.map((value,index)=>`${index*420/(samples.length-1)},${134-value*4}`).join(' ');
+  return `<section class="osd"><header class="row">${icon('activity')}调试信息 · 书房电脑</header>
+    <div class="sub">1920 × 1080 &nbsp;·&nbsp; H.264 &nbsp;·&nbsp; ${decoder===2?'软件':'硬件'}解码</div>
+    <div class="metrics">${values.map(([title,value,unit],index)=>`<div>${title}<b class="${index===0?'primary':''}">${value} <span>${unit}</span></b></div>`).join('')}</div>
+    <svg class="graph" viewBox="0 0 420 72" role="img" aria-label="最近 60 秒画面延迟趋势">
+      <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#63ffe1" stop-opacity=".34"/><stop offset="1" stop-color="#63ffe1" stop-opacity="0"/></linearGradient></defs>
+      <path d="M0 12H420M0 38H420M0 64H420" stroke="#ffffff24" stroke-dasharray="6 6"/>
+      <polygon points="0,72 ${line} 420,72" fill="url(#fill)"/><polyline points="${line}" stroke="#91ffeb" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+    </svg><div class="legend row"><span>画面延迟</span><span>最近 60 秒</span></div></section>`;
+}
+
+function settings() {
+  const entry = (key,label,action,value) => `<button class="choice row" data-action="${action}">${icon(key)}<span class="label">${label}</span><span class="value row">${value}</span></button>`;
+  return `<h2>显示设置</h2><div class="desc row"><span class="dot"></span>${connected?'已连接 · 书房电脑':'等待配对 · 192.168.31.227'}</div>
+    ${entry('activity','调试信息','debug',`${debug?'开启':'关闭'}<span class="toggle ${debug?'on':''}"></span>`)}
+    ${entry('chip','解码器','decoder',decoders[decoder]+icon('right'))}
+    ${entry('projector','设备名称','names',names[device]+icon('right'))}
+    ${connected?`<div class="separator"></div><button class="choice row unpair" data-action="unpair">${icon('unlink')}取消配对</button>`:'<p class="note">连接电脑后，调试信息会显示在画面左上角。</p>'}`;
+}
+
+function options() {
+  const naming = page==='names';
+  const selected = naming?device:decoder;
+  const choices = naming?names:decoders;
+  return `<h2 class="row">${icon(naming?'projector':'chip')}${naming?'设备名称':'解码器'}</h2>
+    <div class="desc">${naming?'电脑查找屏幕时会显示此名称。':'选择 H.264 视频的解码方式。'}</div>
+    ${choices.map((name,index)=>`<button class="choice option row" data-action="choose" aria-pressed="${index===selected}"><span class="label">${name}${naming?'':`<small>${tips[index]}</small>`}</span><span class="radio ${index===selected?'checked':''}"></span></button>`).join('')}
+    ${naming?'':'<p class="note">所选解码器不可用时，将切回自动。</p>'}`;
+}
+
+function confirmUnpair() {
+  return `<h2>取消配对？</h2><div class="desc">将断开与「书房电脑」的连接。下次连接时，需要在电脑上重新输入配对码。</div>
+    <button class="choice row" data-action="cancel">保持连接</button>
+    <button class="choice unpair row" data-action="forget">断开并取消配对</button>`;
+}
+
+function draw() {
+  const panel = page!=='home';
+  document.querySelector('#orbit').hidden = connected;
+  let markup = connected ? (debug?statistics():'') : pairing();
+  if (panel) {
+    const body = page==='settings'?settings():page==='unpair'?confirmUnpair():options();
+    markup += `<div class="shade"></div><section class="panel ${page}">${body}<div class="hints row">${hint('vertical','选择')}${hint('OK','确认')}${hint('return','返回')}</div></section>`;
+  }
+  content.innerHTML = markup;
+  if (panel && !connected) content.querySelector('.actions').inert = true;
+  const current = page==='decoder'?4:page==='names'?5:panel?2:!connected?0:debug?3:1;
+  nav.querySelectorAll('button').forEach((button,index)=>button.setAttribute('aria-pressed',index===current));
+  tick();
+  focusRow(focusIndex);
+}
+
+function buttons() { return [...content.querySelectorAll(page==='home'?'.action':'.choice')]; }
+function focusRow(index) {
+  const items = buttons();
+  focusIndex = Math.max(0,Math.min(index,items.length-1));
+  items.forEach((button,position)=>{
+    button.classList.toggle('focused',position===focusIndex);
+    button.tabIndex = position===focusIndex ? 0 : -1;
+  });
+  (items[focusIndex] || frame).focus({preventScroll:true});
+}
+
+function openPage(next,index=0) {
+  page=next;
+  focusIndex=index;
+  draw();
+}
+
+function nextCode() {
+  code = String((Number(code)+357149)%1000000).padStart(6,'0');
+  expiry = Date.now()+120000;
+  draw();
+}
+
+function tick() {
+  if (connected) return;
+  const left = Math.ceil((expiry-Date.now())/1000);
+  if (left<=0) return nextCode();
+  content.querySelector('.ring').style.setProperty('--progress',`${left*3}deg`);
+  content.querySelector('#clock').textContent = `0${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} 后自动更新`;
+}
+
+function back() {
+  if (page==='home') return;
+  if (page==='settings') openPage('home');
+  else openPage('settings',{decoder:1,names:2,unpair:3}[page]);
+}
+
+function activate(action) {
+  switch(action) {
+    case 'settings': case 'unpair': openPage(action); break;
+    case 'refresh': nextCode(); break;
+    case 'debug': debug=!debug; openPage(connected?'home':'settings'); break;
+    case 'decoder': openPage('decoder',decoder); break;
+    case 'names': openPage('names',device); break;
+    case 'choose':
+      if (page==='names') device=focusIndex;
+      else decoder=focusIndex;
+      back(); break;
+    case 'cancel': back(); break;
+    case 'forget': connected=false; page='home'; focusIndex=0; nextCode(); break;
+  }
+}
+
+function preview(index) {
+  connected=index!==0;
+  debug=index===3;
+  openPage(['home','home','settings','home','decoder','names'][index],index>=4?1:0);
+  if (index===1) {
+    content.insertAdjacentHTML('beforeend',`<div class="toast row">按 <kbd>OK</kbd> 打开显示设置</div>`);
+    clearTimeout(hideHint);
+    hideHint=setTimeout(()=>content.querySelector('.toast')?.remove(),2600);
+  }
+}
+
+scenes.forEach((name,index)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>preview(index);
+  nav.append(button);
+});
+frame.addEventListener('click',event=>{
+  const button=event.target.closest('[data-action]');
+  if (button) {
+    focusRow(buttons().indexOf(button));
+    activate(button.dataset.action);
+  } else if (event.target.classList.contains('shade')) back();
+  else if (connected && page==='home') openPage('settings');
+});
+frame.addEventListener('keydown',event=>{
+  const key=event.key;
+  if (!['Enter',' ','Escape','Backspace','BrowserBack','ContextMenu','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key)) return;
+  event.preventDefault();
+  if (event.repeat && !key.startsWith('Arrow')) return;
+  if (['Escape','Backspace','BrowserBack'].includes(key)) return back();
+  if (key==='ContextMenu') return page==='home'?openPage('settings'):openPage('home');
+  if (key==='Enter'||key===' ') return activate(buttons()[focusIndex]?.dataset.action || 'settings');
+  if (page==='home') {
+    if (!connected && ['ArrowLeft','ArrowRight'].includes(key)) focusRow(key==='ArrowLeft'?0:1);
+  } else if (key==='ArrowLeft') back();
+  else if (key==='ArrowRight' && page==='settings' && [1,2].includes(focusIndex)) activate(buttons()[focusIndex].dataset.action);
+  else if (key==='ArrowUp'||key==='ArrowDown') focusRow(focusIndex+(key==='ArrowDown'?1:-1));
+});
+draw();
+setInterval(tick,1000);
+</script>
+</html>
