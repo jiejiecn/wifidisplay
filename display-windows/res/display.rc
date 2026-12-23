@@ -2,3 +2,4 @@
 #include <winuser.h>
 1 ICON "display.ico"
 1 RT_MANIFEST "display.manifest"
+101 RCDATA "../../ui-win32/res/orbit.png"

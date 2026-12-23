@@ -4,19 +4,29 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ed/ui/cosmos.h"
+
 namespace ed::display {
 
 using namespace ed::ui;
 
 namespace {
-constexpr float kWidth = 360.0f, kPad = 20.0f, kBtnH = 30.0f, kBtnGap = 8.0f;
+constexpr float kWidth = 360.0f, kPad = 21.0f, kBtnH = 32.0f, kBtnGap = 8.0f;  // kPad includes the border
+
+TextStyle buttonStyle(Color color) {
+  TextStyle s;
+  s.size = 13;
+  s.color = color;
+  s.h = HAlign::Center;
+  return s;
+}
 
 TextStyle titleStyle() {
   TextStyle s;
-  s.size = 15;
+  s.size = 16;
   s.ellipsis = true;
   s.bold = true;
-  s.color = theme::textStrong;
+  s.color = theme::text;
   s.v = VAlign::Top;
   return s;
 }
@@ -47,16 +57,14 @@ ConfirmDialog::Geometry ConfirmDialog::geometry() const {
   Geometry g;
   float bodyW = kWidth - 2 * kPad;
   float bodyH = std::ceil(measureTextEx(body_, bodyStyle(), bodyW).height);
-  float h = kPad - 2 + 20 + 8 + bodyH + 18 + kBtnH + 16;
+  const float h = bodyH + 135;  // 154 with one line of body text
   g.card = {std::round(bounds.cx() - kWidth * 0.5f), std::round(bounds.cy() - h * 0.5f), kWidth, h};
-  g.titleY = g.card.y + kPad - 2;
-  g.bodyY = g.titleY + 20 + 8;
+  g.titleY = g.card.y + 19;
+  g.bodyY = g.titleY + 22 + 8;
   g.bodyH = bodyH;
-  float by = g.card.bottom() - 16 - kBtnH;
-  TextStyle bs;
-  bs.size = 12.5f;
-  float wCancel = std::ceil(measureText(cancelText_, bs).w) + 26 + 2;
-  float wConfirm = std::ceil(measureText(confirmText_, bs).w) + 26 + 2;
+  const float by = g.bodyY + bodyH + 18;
+  const float wCancel = std::ceil(measureText(cancelText_, buttonStyle(theme::text)).w) + 32 + 2;
+  const float wConfirm = std::ceil(measureText(confirmText_, buttonStyle(theme::text)).w) + 32 + 2;
   g.confirm = {g.card.right() - kPad - wConfirm, by, wConfirm, kBtnH};
   g.cancel = {g.confirm.x - kBtnGap - wCancel, by, wCancel, kBtnH};
   return g;
@@ -72,39 +80,23 @@ int ConfirmDialog::buttonAt(Point p) const {
 void ConfirmDialog::paintSelf(Canvas& c) {
   Size sz = win_.logicalSize();
   bounds = {0, 0, sz.w, sz.h};
-  c.fillRect(bounds, Color::rgb(0x101828, 0.38f));
+  cosmos::drawShade(c, bounds);
   Geometry g = geometry();
-  c.shadow(g.card, 12, 18, 48, Color::rgb(0x101828, 0.30f));
-  c.fillRRect(g.card, 12, theme::surface);
-  c.strokeRRect(g.card, 12, theme::border2);
-  c.text(title_, Rect{g.card.x + kPad, g.titleY, g.card.w - 2 * kPad, 20}, titleStyle());
+  cosmos::drawDialog(c, g.card);
+  c.text(title_, Rect{g.card.x + kPad, g.titleY, g.card.w - 2 * kPad, 22}, titleStyle());
   c.text(body_, Rect{g.card.x + kPad, g.bodyY, g.card.w - 2 * kPad, g.bodyH + 2}, bodyStyle());
 
-  // Cancel: default button look.
-  {
-    bool hov = hover_ == 0, pr = down_ == 0 && hov;
-    Color bg = pr ? Color::rgb(0xe9edf2) : hov ? Color::rgb(0xf5f7fa) : theme::surface;
-    c.fillRRect(g.cancel, theme::controlRadius, bg);
-    c.strokeRRect(g.cancel, theme::controlRadius, hov ? Color::rgb(0x000000, 0.2f) : theme::border2);
-    TextStyle st;
-    st.size = 12.5f;
-    st.color = Color::rgb(0x22272e);
-    st.h = HAlign::Center;
-    c.text(cancelText_, g.cancel, st);
-  }
-  // Confirm: danger button look (red text on white, red outline).
-  {
-    bool hov = hover_ == 1, pr = down_ == 1 && hov;
-    Color bg = pr ? Color::rgb(0xfbe3e0) : hov ? Color::rgb(0xfdf3f2) : theme::surface;
-    c.fillRRect(g.confirm, theme::controlRadius, bg);
-    c.strokeRRect(g.confirm, theme::controlRadius, theme::danger.withAlpha(hov ? 0.5f : 0.35f));
-    TextStyle st;
-    st.size = 12.5f;
-    st.bold = true;
-    st.color = theme::danger;
-    st.h = HAlign::Center;
-    c.text(confirmText_, g.confirm, st);
-  }
+  const auto button = [&](const Rect& r, int index, const std::wstring& label, Color fill, Color hovered,
+                          Color pressed, Color line, Color text) {
+    const bool hov = hover_ == index, pr = down_ == index && hov;
+    c.fillRRect(r, theme::buttonRadius, pr ? pressed : hov ? hovered : fill);
+    c.strokeRRect(r, theme::buttonRadius, line);
+    c.text(label, r, buttonStyle(text));
+  };
+  button(g.cancel, 0, cancelText_, theme::buttonFill, theme::buttonHover, theme::buttonPressed,
+         hover_ == 0 ? theme::buttonLineHover : theme::buttonLine, theme::buttonText);
+  button(g.confirm, 1, confirmText_, theme::dangerFill, theme::dangerHover, theme::dangerPressed,
+         theme::danger.withAlpha(hover_ == 1 ? 0.5f : 0.35f), theme::danger);
 }
 
 void ConfirmDialog::onMouseMove(Point p) {

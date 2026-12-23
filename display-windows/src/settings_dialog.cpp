@@ -8,18 +8,20 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ed/ui/icons.h"
+#include "ed/ui/cosmos.h"
 
 namespace ed::display {
 
 using namespace ed::ui;
+using cosmos::CloseButton;
+using cosmos::SettingsRow;
 
 namespace {
 
-constexpr float kWidth = 460.0f, kHeight = 447.0f;
+constexpr float kWidth = 460.0f, kHeight = 448.0f;
 constexpr float kRowH = 37.0f;
 // Offsets inside the border.
-constexpr float kGroup1 = 39.0f, kRows1 = 64.0f, kGroup2 = 249.0f, kRows2 = 274.0f, kFooter = 393.0f;
+constexpr float kGroup1 = 39.0f, kRows1 = 64.0f, kGroup2 = 249.0f, kRows2 = 274.0f, kFooter = 394.0f;
 
 TextStyle ts(float size, Color color, bool bold = false) {
   TextStyle s;
@@ -28,48 +30,6 @@ TextStyle ts(float size, Color color, bool bold = false) {
   s.bold = bold;
   return s;
 }
-
-// Icon, title, optional note, and a control on the right (placed by the dialog).
-class SettingsRow : public Widget {
- public:
-  SettingsRow(Icon i, std::wstring t, std::wstring s, bool border)
-      : icon(i), title(std::move(t)), sub(std::move(s)), topBorder(border) {}
-  Icon icon;
-  std::wstring title, sub;
-  bool topBorder;
-  void paintSelf(Canvas& c) override {
-    if (topBorder) c.fillRect(Rect{bounds.x, bounds.y, bounds.w, 1}, theme::border);
-    drawIcon(c, icon, {bounds.x, bounds.cy() - 8.0f}, 16.0f, theme::muted);
-    const float tx = bounds.x + 26;
-    const float tw = bounds.w - 26 - 160;
-    TextStyle name = ts(12.5f, theme::text);
-    name.ellipsis = true;
-    if (sub.empty()) {
-      c.text(title, Rect{tx, bounds.y, tw, bounds.h}, name);
-    } else {
-      const float top = std::round(bounds.cy() - 15.0f);
-      c.text(title, Rect{tx, top, tw, 16}, name);
-      TextStyle note = ts(11, theme::dim);
-      note.ellipsis = true;
-      c.text(sub, Rect{tx, top + 16, bounds.w - 26 - Toggle::kWidth - 10, 14}, note);
-    }
-  }
-};
-
-// The ✕ in the header.
-class CloseButton : public Widget {
- public:
-  std::function<void()> onClicked;
-  void paintSelf(Canvas& c) override {
-    if (hovered()) c.fillRRect(bounds, 6, Color::rgb(0x000000, pressed() ? 0.10f : 0.06f));
-    drawIcon(c, Icon::Close, {bounds.cx() - 7.5f, bounds.cy() - 7.5f}, 15.0f, Color::rgb(0x4a525d), 1.6f);
-  }
-  bool interactive() const override { return true; }
-  const wchar_t* cursor() const override { return IDC_HAND; }
-  void onClick() override {
-    if (onClicked) onClicked();
-  }
-};
 
 // Dropdown look that opens an inline editor instead of a list (设备名称).
 class NameDropdown : public Dropdown {
@@ -132,7 +92,6 @@ struct SettingsDialog::Impl {
     svc.vm->setSettings(s);
     refresh();  // what was really taken over (开机自动启动 can fail)
   }
-  void layoutDropdown(Dropdown& d, const SettingsRow& row) const;
   void beginEdit();
   void endEdit(bool commit);
   void finish() {
@@ -163,13 +122,11 @@ void SettingsDialog::Impl::build() {
   autoConnect = toggle(autoConnectRow, &DisplaySettings::autoConnect);
 
   gpu = gpuRow->add<Dropdown>();
-  gpu->compact = true;
   gpu->popupMinWidth = 290;
   gpu->popupAlignRight = true;
   gpu->onChanged = [this](int i) { apply([i](DisplaySettings& s) { s.gpuIndex = i; }); };
 
   decoder = decoderRow->add<Dropdown>();
-  decoder->compact = true;
   decoder->popupMinWidth = 140;
   decoder->popupAlignRight = true;
   decoder->onChanged = [this](int i) {
@@ -178,7 +135,6 @@ void SettingsDialog::Impl::build() {
   };
 
   nameBox = nameRow->add<NameDropdown>();
-  nameBox->compact = true;
   nameBox->items = {L""};
   nameBox->onActivate = [this] { beginEdit(); };
   nameEdit = nameRow->add<TextField>();
@@ -187,6 +143,9 @@ void SettingsDialog::Impl::build() {
   close = self.add<CloseButton>();
   close->onClicked = [this] { finish(); };
   done = self.add<Button>(L"完成", ButtonKind::Primary);
+  done->fontSize = 13;
+  done->height = 32;
+  done->paddingX = 19;
   done->onClicked = [this] { finish(); };
 }
 
@@ -224,16 +183,6 @@ void SettingsDialog::Impl::refresh() {
   self.layoutAll();  // the dropdowns are as wide as their text
   self.syncNative();
   self.invalidate();
-}
-
-// Right aligned in its row, as wide as the selected text.
-void SettingsDialog::Impl::layoutDropdown(Dropdown& d, const SettingsRow& row) const {
-  const auto i = static_cast<size_t>(d.selected);
-  const std::wstring text = i < d.items.size() ? d.items[i] : L"";
-  const float wanted = std::ceil(measureText(text, ts(12, theme::text)).w) + 39.0f;
-  const float w = std::clamp(wanted, 84.0f, 150.0f);
-  d.ellipsis = wanted > 150.0f;  // trim only when the 150 px cap is reached
-  d.bounds = {row.bounds.right() - w, std::round(row.bounds.cy() - 14), w, 28};
 }
 
 // ---- inline rename of 设备名称 (native EDIT inside the row, committed on Enter / focus loss)
@@ -333,32 +282,27 @@ void SettingsDialog::layout() {
     const Rect& r = t->parent()->bounds;
     t->bounds = {r.right() - Toggle::kWidth, std::round(r.cy() - Toggle::kHeight * 0.5f), Toggle::kWidth, Toggle::kHeight};
   }
-  d.layoutDropdown(*d.gpu, *d.gpuRow);
-  d.layoutDropdown(*d.decoder, *d.decoderRow);
-  d.layoutDropdown(*d.nameBox, *d.nameRow);
+  cosmos::placeDropdown(*d.gpu, d.gpuRow->bounds, 150);
+  cosmos::placeDropdown(*d.decoder, d.decoderRow->bounds, 150);
+  cosmos::placeDropdown(*d.nameBox, d.nameRow->bounds, 150);
   d.nameEdit->bounds = {d.nameRow->bounds.right() - 220, std::round(d.nameRow->bounds.cy() - 14), 220, 28};
   d.close->bounds = {k.right() - 10 - 32, k.y + 8, 32, 32};
   const float dw = d.done->preferredWidth();
-  d.done->bounds = {k.right() - 20 - dw, k.y + kFooter + 11, dw, d.done->preferredHeight()};
+  d.done->bounds = {k.right() - 20 - dw, k.y + kFooter + 10, dw, d.done->preferredHeight()};
 }
 
 void SettingsDialog::paintSelf(Canvas& c) {
-  c.fillRect(bounds, Color::rgb(0x101828, 0.38f));
+  cosmos::drawShade(c, bounds);
   const Rect card = this->card(), k = card.inset(1);
-  c.shadow(card, 12, 18, 48, Color::rgb(0x101828, 0.30f));
-  c.fillRRect(card, 12, theme::surface);
-  c.pushClipRRect(k, 11);
-  c.fillRect(Rect{k.x, k.y + kFooter, k.w, k.h - kFooter}, theme::surface3);
-  c.fillRect(Rect{k.x, k.y + kFooter, k.w, 1}, theme::border);
-  c.popClip();
-  c.strokeRRect(card, 12, theme::border2);
+  cosmos::drawDialog(c, card);
+  cosmos::drawDialogFooter(c, k, k.y + kFooter);
 
-  c.text(L"设置", Rect{k.x + 20, k.y, 200, 48}, ts(15, theme::textStrong, true));
-  const TextStyle group = ts(11.5f, theme::muted, true);
+  c.text(L"设置", Rect{k.x + 20, k.y, 200, 48}, ts(16, theme::text, true));
+  const TextStyle group = ts(11.5f, cosmos::lit, true);
   c.text(L"画面", Rect{k.x + 20, k.y + kGroup1 + 9, 200, 16}, group);
   c.text(L"启动与连接", Rect{k.x + 20, k.y + kGroup2 + 9, 200, 16}, group);
   c.text(L"修改后立即生效 · 版本 " ED_VERSION, Rect{k.x + 20, k.y + kFooter + 1, 320, k.h - kFooter - 1},
-         ts(11.5f, theme::dim));
+         ts(11.5f, cosmos::note));
 }
 
 Widget* SettingsDialog::hitTest(Point p, bool interactiveOnly) {

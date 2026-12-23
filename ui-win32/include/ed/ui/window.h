@@ -19,6 +19,7 @@ class Window {
     std::wstring title = L"Window";
     float width = 896, height = 560;  // logical px (96 DPI), including the 1 px border
     bool resizable = true;  // false: the size above is the only one, and there is no maximizing
+    std::wstring caption;   // drawn in the title bar instead of the title, when not empty
   };
 
   explicit Window(Config cfg);
@@ -72,6 +73,8 @@ class Window {
  protected:
   // Position root children inside `area` (logical px, below the title bar, inside the border).
   virtual void layoutContent(const Rect& area) { (void)area; }
+  // Behind everything, the title bar included: the whole window, by default the backdrop of cosmos.h.
+  virtual void paintBackground(Canvas& c);
   // WM_CLOSE (taskkill, scripts): the window really closes; default destroys it.
   virtual void onCloseRequested();
   // The user's close (title bar button, Alt+F4, the task bar's menu). A window with a tray icon hides instead.
@@ -120,6 +123,7 @@ class Window {
   HWND hwnd_ = nullptr;
   HINSTANCE inst_ = nullptr;
   HICON bigIcon_ = nullptr, smallIcon_ = nullptr;
+  HBRUSH editBrush_ = nullptr;  // behind native EDITs
   UINT dpi_ = 96;
   float width_ = 0, height_ = 0;
   bool titleHidden_ = false;

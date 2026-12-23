@@ -39,13 +39,15 @@ Factories::Factories() {
 
 IDWriteTextFormat* Factories::format(const TextStyle& st) {
   char key[96];
-  std::snprintf(key, sizeof key, "%.2f|%d|%d|%d|%d|%d|%.2f", st.size, st.bold ? 1 : 0, st.mono ? 1 : 0,
+  std::snprintf(key, sizeof key, "%.2f|%d|%d|%d|%d|%d|%d|%.2f", st.size, st.bold ? 1 : 0, st.semibold ? 1 : 0, st.mono ? 1 : 0,
                 static_cast<int>(st.h), static_cast<int>(st.v), st.wrap ? 1 : 0, st.lineHeight);
   auto it = formats_.find(key);
   if (it != formats_.end()) return it->second.Get();
   ComPtr<IDWriteTextFormat> fmt;
   HRESULT hr = dwrite_->CreateTextFormat(st.mono ? font::mono : font::ui, nullptr,
-                                         st.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+                                         st.bold       ? DWRITE_FONT_WEIGHT_BOLD
+                                         : st.semibold ? DWRITE_FONT_WEIGHT_SEMI_BOLD
+                                                       : DWRITE_FONT_WEIGHT_NORMAL,
                                          DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, st.size, L"zh-CN", &fmt);
   if (FAILED(hr)) return nullptr;
   fmt->SetTextAlignment(st.h == HAlign::Left     ? DWRITE_TEXT_ALIGNMENT_LEADING

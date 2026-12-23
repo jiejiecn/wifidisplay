@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Reusable controls of the v3 (compact Fluent Light) look.
+// Reusable controls; their colours are the tokens of theme.h.
 #pragma once
 #include <deque>
 #include <optional>
@@ -11,17 +11,6 @@
 namespace ed::ui {
 
 using Callback = std::function<void()>;
-
-// ---- Card: white rounded surface with border and soft shadow. Children placed by the owner.
-class Card : public Widget {
- public:
-  bool clipChildren = false;
-  float radius = theme::cardRadius;
-  Color fill = theme::surface;
-  bool shadowOn = true;
-  void paintSelf(Canvas& c) override;
-  void paintChildren(Canvas& c) override;
-};
 
 // ---- Label
 class Label : public Widget {
@@ -45,40 +34,22 @@ class RunsLabel : public Widget {
 enum class ButtonKind { Default, Primary, Ghost, Danger };
 class Button : public Widget {
  public:
-  Button(std::wstring t, ButtonKind k = ButtonKind::Default, bool smallSize = false)
-      : text(std::move(t)), kind(k), small_(smallSize) {}
+  explicit Button(std::wstring t, ButtonKind k = ButtonKind::Default) : text(std::move(t)), kind(k) {}
   std::wstring text;
   ButtonKind kind;
-  bool small_;
   Callback onClicked;
-  std::optional<Icon> icon;  // drawn before the text
-  // 0 = the size of the kind (small or not).
+  std::optional<Icon> icon;  // drawn before the text, or alone when there is none
+  float iconSize = 15.0f, iconStroke = 1.7f, iconGap = 7.0f;
+  float outline = 1.0f;  // counted in the preferred width on each side; 0 for a filled button drawn without one
+  std::optional<Color> color;  // of the text and the icon, instead of the kind's
+  std::optional<Color> line;   // of the outline, likewise
+  // 0 = the usual size.
   float fontSize = 0, height = 0, paddingX = 0;
-  float textSize() const { return fontSize > 0 ? fontSize : small_ ? 12.0f : 12.5f; }
+  float textSize() const { return fontSize > 0 ? fontSize : 12.5f; }
   float preferredWidth() const;
-  float preferredHeight() const { return height > 0 ? height : small_ ? 28.0f : 30.0f; }
+  float preferredHeight() const { return height > 0 ? height : 30.0f; }
   void paintSelf(Canvas& c) override;
   bool interactive() const override { return enabled; }
-  const wchar_t* cursor() const override;
-  void onClick() override {
-    if (onClicked) onClicked();
-  }
-};
-
-// ---- Text link (accent coloured; optional chevron / underline on hover)
-class TextLink : public Widget {
- public:
-  explicit TextLink(std::wstring t, float size = 12.5f, bool chevron = false)
-      : text(std::move(t)), size(size), chevron(chevron) {}
-  std::wstring text;
-  float size;
-  bool chevron;
-  bool chevronDown = true;
-  bool bold = false;
-  Callback onClicked;
-  float preferredWidth() const;
-  void paintSelf(Canvas& c) override;
-  bool interactive() const override { return true; }
   const wchar_t* cursor() const override;
   void onClick() override {
     if (onClicked) onClicked();
@@ -119,14 +90,12 @@ class Slider : public Widget {
   void dragTo(float x);
 };
 
-// ---- Dropdown select. Height 30 (or 28 when `compact`).
+// ---- Dropdown select, 28 high.
 class Dropdown : public Widget {
  public:
   std::vector<std::wstring> items;
   int selected = 0;
   bool dim = false;       // greyed (device offline) look
-  bool compact = false;   // smaller font / height
-  bool readOnly = false;  // shows value, no popup, no chevron
   bool ellipsis = false;  // trim long values/items with an ellipsis instead of overflowing
   float popupMinWidth = 0.0f;       // popup list is at least this wide (0 = anchor width, min 120)
   bool popupAlignRight = false;     // when the popup is wider than the control, align it to the right edge
@@ -138,56 +107,11 @@ class Dropdown : public Widget {
   void onClick() override;
 };
 
-// ---- Tag (small rounded text chip next to a device name)
-class Tag : public Widget {
- public:
-  explicit Tag(std::wstring t) : text(std::move(t)) {}
-  std::wstring text;
-  float preferredWidth() const;
-  void paintSelf(Canvas& c) override;
-};
-
-// ---- Status pill
-enum class PillKind { Ok, Idle };
-class Pill : public Widget {
- public:
-  Pill(std::wstring t, PillKind k) : text(std::move(t)), kind(k) {}
-  std::wstring text;
-  PillKind kind;
-  float preferredWidth() const;
-  void paintSelf(Canvas& c) override;
-};
-
-// ---- Sidebar navigation item
-class NavItem : public Widget {
- public:
-  NavItem(Icon icon, std::wstring t) : icon(icon), text(std::move(t)) {}
-  Icon icon;
-  std::wstring text;
-  int badge = 0;  // 0 = none
-  bool active = false;
-  Callback onClicked;
-  void paintSelf(Canvas& c) override;
-  bool interactive() const override { return true; }
-  const wchar_t* cursor() const override;
-  void onClick() override {
-    if (onClicked) onClicked();
-  }
-};
-
 // ---- Progress ring (e.g. pairing code countdown). fraction 0..1 of the ring that is filled.
 class ProgressRing : public Widget {
  public:
   float fraction = 0.85f;
-  void paintSelf(Canvas& c) override;
-};
-
-// ---- Row of pairing code digit boxes, grouped 3 + 3 (66x84 boxes, 11 gap)
-class CodeBoxes : public Widget {
- public:
-  std::wstring digits = L"000000";
-  static constexpr float boxW = 66, boxH = 84, gap = 11, groupGap = 15;  // groupGap: extra, after the third
-  static float totalWidth(int n) { return n * boxW + (n - 1) * gap + (n > 3 ? groupGap : 0.0f); }
+  float stroke = 2.5f;  // in 36ths of the size
   void paintSelf(Canvas& c) override;
 };
 
@@ -201,6 +125,8 @@ class TextField : public Widget {
   void setText(const std::wstring& t);
   HWND nativeHandle() const;  // the EDIT, once it exists
   Callback onSubmit;  // Enter pressed in the field
+  Callback onEscape;
+  float radius = theme::controlRadius;
   void paintSelf(Canvas& c) override;
   bool interactive() const override { return true; }
   const wchar_t* cursor() const override;

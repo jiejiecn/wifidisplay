@@ -4,11 +4,12 @@
 //                                      second start shows the first one's window
 //   --autostart                        the same, minimized (开机自动启动)
 //   --demo                             with mock data
-//   --screenshot <out.png> [--page screens|arrange|connect|about] [--expand-more] [--gpu n] [--encoder id]
-//                [--mbps n] [--window WxH] [--state reconnecting|two] [--nearby all]
+//   --screenshot <out.png> [--page screens|arrange|connect|settings] [--expand-more] [--gpu n] [--encoder id]
+//                [--mbps n] [--window WxH] [--state reconnecting|error|two|none] [--nearby all]
 //                [--driver missing|installing|failed|restart|refused|broken|update|modes] [--dialog empty|busy|error]
 //                                      offscreen rendering of the mock; --live-empty: of the real empty state;
-//                                      --mbps: move the first slider without applying
+//                                      --expand-more, --mbps: the first screen's dialog; --mbps moves its
+//                                      slider without applying; about is the same as settings
 //   --connect <ip[:port]> [--pair <code>] [--encrypt] [--no-virtual] ... --duration <s>
 //                [--encoder id] [--size WxH] [--fps n] [--kbps n]
 //                                      connects (--connect may be given twice; the options after it are its
@@ -119,7 +120,6 @@ ed::host::PageId pageFromName(const std::wstring& n) {
   using ed::host::PageId;
   if (n == L"arrange") return PageId::Arrange;
   if (n == L"connect") return PageId::Connect;
-  if (n == L"about") return PageId::About;
   return PageId::Screens;
 }
 
@@ -147,7 +147,8 @@ int renderScreenshot(ed::host::IHostViewModel& vm, const Options& opt) {
   if (opt.windowW > 0 && opt.windowH > 0)
     win.setRenderSize(static_cast<float>(opt.windowW), static_cast<float>(opt.windowH));
   win.showPage(pageFromName(opt.page));
-  if (opt.expandMore) win.setExpandMore(true);
+  if (opt.page == L"settings" || opt.page == L"about") win.openSettings();
+  if (opt.expandMore) win.openFirstScreen();
   if (opt.mbps > 0) win.setPendingMbps(opt.mbps);
   return win.renderToPng(opt.screenshot) ? 0 : 1;
 }
@@ -156,6 +157,7 @@ int renderScreenshot(ed::host::IHostViewModel& vm, const Options& opt) {
 void setUpTray(ed::ui::TrayIcon& tray, ed::host::HostWindow& win, ed::host::IHostViewModel& vm) {
   using ed::host::PageId;
   const auto show = [&win](PageId page) {
+    win.closeDialogs();
     win.showPage(page);
     win.open();
   };

@@ -13,6 +13,7 @@ namespace {
 Window::Config makeConfig() {
   Window::Config c;
   c.title = L"无线扩展屏 · 电脑端";
+  c.caption = L"无线扩展屏";
   c.width = 896;
   c.height = 560;
   c.resizable = false;
@@ -26,8 +27,10 @@ HostWindow::HostWindow(IHostViewModel& vm) : Window(makeConfig()), vm_(vm) {
   svc_.openDisplaySettings = [] {
     ShellExecuteW(nullptr, L"open", L"ms-settings:display", nullptr, nullptr, SW_SHOWNORMAL);
   };
+  svc_.openSettings = [this] { openSettings(); };
+  svc_.openScreen = [this](int id) { openScreen(id); };
+  svc_.changed = [this] { onModelChanged(); };
 
-  // Pages first (painted below the sidebar), then the sidebar.
   auto addPage = [&](PageId id, std::unique_ptr<HostPage> p) {
     HostPage* raw = p.get();
     root().attach(std::move(p));
@@ -36,38 +39,14 @@ HostWindow::HostWindow(IHostViewModel& vm) : Window(makeConfig()), vm_(vm) {
   addPage(PageId::Screens, makeScreensPage(svc_));
   addPage(PageId::Arrange, makeArrangePage(svc_));
   addPage(PageId::Connect, makeConnectPage(svc_));
-  addPage(PageId::About, makeAboutPage(svc_));
-
-  sidebar_ = root().add<Sidebar>();
-  struct Item {
-    PageId id;
-    Icon icon;
-    const wchar_t* text;
-  };
-  const Item items[] = {{PageId::Screens, Icon::Monitor, L"屏幕"},
-                        {PageId::Arrange, Icon::Arrange, L"屏幕排列"},
-                        {PageId::Connect, Icon::Wifi, L"连接"},
-                        {PageId::About, Icon::Info, L"关于"}};
-  for (const auto& it : items) {
-    auto* n = sidebar_->add<NavItem>(it.icon, it.text);
-    PageId id = it.id;
-    n->onClicked = [this, id] { showPage(id); };
-    nav_[static_cast<size_t>(it.id)] = n;
-  }
   onModelChanged();
   showPage(PageId::Screens);
 }
 
 void HostWindow::onModelChanged() {
-  const auto screens = vm_.screens();
-  nav_[static_cast<size_t>(PageId::Screens)]->badge = static_cast<int>(screens.size());
-  if (vm_.live()) {
-    int connected = 0;
-    for (const auto& s : screens) connected += s.state == ScreenState::Connected ? 1 : 0;
-    sidebar_->footerOn = connected > 0;
-    sidebar_->footerText = connected > 0 ? std::to_wstring(connected) + L" 台屏幕已连接" : L"没有连接屏幕";
-  }
   for (auto* p : pages_) p->refresh();
+  if (screen_) screen_->refresh();  // closes itself when its screen is gone
+  if (settings_) settings_->refresh();
   relayout();
   syncDialog();
   invalidate();
@@ -84,28 +63,58 @@ void HostWindow::syncDialog() {
       imc_ = ImmAssociateContext(hwnd(), nullptr);
     }
   } else if (!wanted && dialog_) {
+    const PairDialog* gone = dialog_;
     dialog_ = nullptr;
-    closeOverlay();
+    closeOverlay(gone);
     if (hwnd()) ImmAssociateContext(hwnd(), imc_);
   }
 }
 
 void HostWindow::showPage(PageId id) {
+  if (id != current_) closeDialogs();
   current_ = id;
-  for (size_t i = 0; i < pages_.size(); ++i) {
-    bool on = i == static_cast<size_t>(id);
-    pages_[i]->setVisible(on);
-    nav_[i]->active = on;
-  }
+  for (size_t i = 0; i < pages_.size(); ++i) pages_[i]->setVisible(i == static_cast<size_t>(id));
   vm_.setConnectPageVisible(id == PageId::Connect);
   pages_[static_cast<size_t>(id)]->refresh();
   relayout();
   invalidate();
 }
 
+void HostWindow::openSettings() {
+  auto dialog = std::make_unique<SettingsDialog>(*this, vm_, [this] { settings_ = nullptr; });
+  SettingsDialog* raw = dialog.get();
+  setOverlay(std::move(dialog));
+  settings_ = raw;
+}
+
+void HostWindow::openScreen(int screenId) {
+  bool there = false;
+  for (const auto& s : vm_.screens()) there = there || s.id == screenId;
+  if (!there) return;
+  auto dialog = std::make_unique<ScreenDialog>(*this, svc_, screenId, [this] { screen_ = nullptr; });
+  ScreenDialog* raw = dialog.get();
+  setOverlay(std::move(dialog));
+  screen_ = raw;
+}
+
+void HostWindow::openFirstScreen() {
+  const auto screens = vm_.screens();
+  if (!screens.empty()) openScreen(screens.front().id);
+}
+
+void HostWindow::closeDialogs() {
+  if (screen_) closeOverlay(screen_);
+  if (settings_) closeOverlay(settings_);
+}
+
+void HostWindow::setPendingMbps(float mbps) {
+  if (!screen_) openFirstScreen();
+  if (screen_) screen_->setPendingMbps(mbps);
+}
+
 void HostWindow::onUserClose() {
   if (!tray_) return Window::onUserClose();
-  // Nobody looks at the 连接 page of a hidden window.
+  // Nobody looks at 添加屏幕 in a hidden window.
   if (tray_->hideWindow(hwnd())) vm_.setConnectPageVisible(false);
 }
 
@@ -116,20 +125,20 @@ void HostWindow::open() {
   if (dialog_) SetFocus(hwnd());
 }
 
-void HostWindow::setExpandMore(bool on) {
-  pages_[static_cast<size_t>(PageId::Screens)]->setExpandMore(on);
-  relayout();
-}
-
-void HostWindow::setPendingMbps(float mbps) {
-  pages_[static_cast<size_t>(PageId::Screens)]->setPendingMbps(mbps);
-  relayout();
-}
-
 void HostWindow::layoutContent(const Rect& area) {
-  sidebar_->bounds = {area.x, area.y, Sidebar::kWidth, area.h};
-  Rect main{area.x + Sidebar::kWidth, area.y, area.w - Sidebar::kWidth, area.h};
-  for (auto* p : pages_) p->bounds = main;
+  for (auto* p : pages_) p->bounds = area;
+}
+
+void HostWindow::paintBackground(Canvas& c) {
+  Window::paintBackground(c);
+  if (current_ == PageId::Screens) cosmos::drawArt(c, logicalSize(), cosmos::kOrbit);
+  if (current_ == PageId::Connect) cosmos::drawArt(c, logicalSize(), cosmos::kRadar);
+}
+
+bool HostWindow::onKeyDown(UINT vk) {
+  if (vk != VK_ESCAPE || current_ == PageId::Screens) return false;
+  showPage(PageId::Screens);
+  return true;
 }
 
 }  // namespace ed::host

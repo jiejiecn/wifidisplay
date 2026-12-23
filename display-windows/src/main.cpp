@@ -18,10 +18,10 @@ namespace {
 
 struct Options {
   std::wstring screenshot;
-  // --screenshot: pairing | paired-waiting | connected | settings (mockups v5/01~04);
+  // --screenshot: pairing | paired-waiting | connected | settings (mockups v6/01~04);
   // locked | preparing | no-network | not-listening | notice (other states, several addresses) | unpair-confirm;
   // long-names (the longest names, waiting); unpaired-live and unpaired are the same as pairing;
-  // runtime (mockup 04, mock data).
+  // runtime (mockup v6/06, mock data).
   std::wstring page = L"pairing";
   bool autostart = false;               // --autostart: started with Windows, stay minimized
   std::wstring startPage = L"config";   // interactive: config | runtime
@@ -212,8 +212,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int showCmd) {
     ed::display::MockDisplayViewModel vm(true);
     applyOptions(vm, opt);
     DisplayWindow win(vm);
-    win.setTitleBarHidden(true);  // mockup 04 shows the frame with just the 1 px border
-    // Smaller than full screen: the windowed picture of mockup v3/04, with its hint text.
+    win.setTitleBarHidden(true);  // mockup v6/06 shows the picture with just the 1 px border
+    // Smaller than full screen: the windowed picture of mockup v6/06, with its hint text.
     win.runtimeView().setWindowed(opt.windowW == 0 || opt.windowW < 1100);
     win.showView(DisplayWindow::View::Runtime);
     return renderScreenshot(win, opt);

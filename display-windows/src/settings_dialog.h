@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The "设置" dialog of the display (mockup v5/04): every setting, applied and saved at once. An overlay of the
+// The "设置" dialog of the display (mockup v6/04): every setting, applied and saved at once. An overlay of the
 // window; only 完成, the close button and Escape close it.
 #pragma once
 #include <functional>

@@ -32,6 +32,7 @@ struct TextStyle {
   float size = 13.0f;
   bool bold = false;
   bool mono = false;
+  bool semibold = false;  // weight 600, unless bold
   Color color = theme::text;
   HAlign h = HAlign::Left;
   VAlign v = VAlign::Middle;

@@ -3,6 +3,7 @@
 add_library(ed_ui STATIC
   src/app_icon.cpp
   src/canvas.cpp
+  src/cosmos.cpp
   src/icons.cpp
   src/tray_icon.cpp
   src/widget.cpp

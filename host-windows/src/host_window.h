@@ -6,7 +6,8 @@
 #include "ed/ui/window.h"
 #include "host_pages.h"
 #include "pair_dialog.h"
-#include "sidebar.h"
+#include "screen_dialog.h"
+#include "settings_dialog.h"
 
 namespace ed::host {
 
@@ -14,11 +15,16 @@ class HostWindow : public ed::ui::Window {
  public:
   explicit HostWindow(IHostViewModel& vm);
 
+  // Leaving a page closes the dialogs over it.
   void showPage(PageId id);
   PageId currentPage() const { return current_; }
-  void setExpandMore(bool on);
-  void setPendingMbps(float mbps);
-  // Re-reads the view model into the sidebar and all pages.
+  // The 设置 dialog and that of a screen (nothing when there is no such screen).
+  void openSettings();
+  void openScreen(int screenId);
+  void openFirstScreen();
+  void closeDialogs();  // those two; the code dialog stays
+  void setPendingMbps(float mbps);  // moves the first screen's slider without applying
+  // Re-reads the view model into all pages and dialogs.
   void onModelChanged();
   // With an icon the user's close hides the window instead of ending the program.
   void setTray(ed::ui::TrayIcon* tray) { tray_ = tray; }
@@ -27,6 +33,8 @@ class HostWindow : public ed::ui::Window {
 
  protected:
   void layoutContent(const ed::ui::Rect& area) override;
+  void paintBackground(ed::ui::Canvas& c) override;
+  bool onKeyDown(UINT vk) override;
   void onUserClose() override;
 
  private:
@@ -38,9 +46,9 @@ class HostWindow : public ed::ui::Window {
   PairDialog* dialog_ = nullptr;
   HIMC imc_ = nullptr;  // the input method, put aside while digits are typed
   HostServices svc_;
-  Sidebar* sidebar_ = nullptr;
-  std::array<ed::ui::NavItem*, 4> nav_{};
-  std::array<HostPage*, 4> pages_{};
+  ScreenDialog* screen_ = nullptr;  // while the dialog is open
+  SettingsDialog* settings_ = nullptr;
+  std::array<HostPage*, 3> pages_{};
   PageId current_ = PageId::Screens;
 };
 

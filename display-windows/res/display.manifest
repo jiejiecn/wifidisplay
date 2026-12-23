@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="ExtendedDisplay.Display" version="0.2.6.0" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="ExtendedDisplay.Display" version="0.2.8.0" processorArchitecture="amd64"/>
   <description>Extended Display - Display</description>
   <dependency>
     <dependentAssembly>

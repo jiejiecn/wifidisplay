@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The comparison behind the 应用更改 button of a device card.
+// The comparison behind the 应用更改 button of a screen's dialog.
 #include <gtest/gtest.h>
 
 #include <windows.h>
@@ -23,7 +23,7 @@ TEST(SettingsDiffer, EqualAfterPuttingTheOriginalValueBack) {
   EXPECT_FALSE(settingsDiffer(stored, controls));
 }
 
-TEST(SettingsDiffer, EverySettingOfTheCardCounts) {
+TEST(SettingsDiffer, EverySettingOfTheDialogCounts) {
   const ScreenInfo stored;
   const auto changed = [&stored](auto&& change) {
     ScreenInfo controls = stored;

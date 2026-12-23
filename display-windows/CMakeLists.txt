@@ -20,7 +20,7 @@ add_executable(ed-display WIN32
   res/display.rc)
 # The resource compiler's dependency scan does not see the files an .rc names.
 set_source_files_properties(res/display.rc PROPERTIES OBJECT_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/res/display.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/display.manifest")
+  "${CMAKE_CURRENT_SOURCE_DIR}/res/display.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/display.manifest;${PROJECT_SOURCE_DIR}/ui-win32/res/orbit.png")
 ed_apply_defaults(ed-display WIN7)
 target_include_directories(ed-display PRIVATE src)
 target_link_libraries(ed-display PRIVATE ed::display_core ed::net ed::ui ed::common shell32 comctl32 advapi32)

@@ -2,6 +2,7 @@
 #include "display_window.h"
 
 #include "confirm_dialog.h"
+#include "ed/ui/cosmos.h"
 #include "settings_dialog.h"
 
 namespace ed::display {
@@ -11,6 +12,7 @@ using namespace ed::ui;
 namespace {
 Window::Config makeConfig(const std::wstring& deviceName) {
   Window::Config c;
+  c.caption = L"无线扩展屏";
   c.title = L"无线扩展屏 · 显示端 — " + deviceName;
   c.width = 896;
   c.height = 560;
@@ -96,6 +98,11 @@ void DisplayWindow::startLive() {
     runtime_->onTick();
     invalidate();
   });
+}
+
+void DisplayWindow::paintBackground(Canvas& c) {
+  Window::paintBackground(c);
+  if (view_ == View::Config) cosmos::drawArt(c, logicalSize(), cosmos::kOrbit);
 }
 
 void DisplayWindow::layoutContent(const Rect& area) {

@@ -85,7 +85,7 @@ class IDisplayViewModel {
   virtual void unpairHost() = 0;  // back to pairing mode
 
   virtual PairingInfo pairing() const = 0;
-  virtual void regenerateCode() = 0;  // 换一个码: new code, attempts reset to 0
+  virtual void regenerateCode() = 0;  // 换一组数字: new code, attempts reset to 0
   virtual void tickPairing() = 0;     // call once per second (live window only)
 
   virtual DisplaySettings settings() const = 0;

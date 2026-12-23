@@ -12,6 +12,12 @@ using namespace ed::ui;
 
 namespace {
 
+// The demo desktop is a light Windows one, whatever the application's theme is.
+namespace light {
+constexpr Color accent = Color::rgb(0x0f6cbd), accentSoft = Color::rgb(0xe8f2fb), surface = Color::rgb(0xffffff),
+                muted = Color::rgb(0x5c6470), border = Color::rgb(0x000000, 0.075f);
+}  // namespace light
+
 constexpr float kDesignW = 1278.0f, kDesignH = 798.0f;  // 1280x800 minus the 1 px window border
 
 TextStyle ts(float size, Color color, bool bold = false, bool mono = false) {
@@ -52,16 +58,16 @@ void drawRing(Canvas& c, Point ctr, float r, float w, float fraction, Color trac
 // .desk-win: white rounded window with a 34 px title bar. Returns the content origin (below the bar).
 Point deskWindow(Canvas& c, const Rect& r, const wchar_t* title) {
   softShadow(c, r, 9, 30, 60, Color::rgb(0x1f324a, 0.22f));
-  c.fillRRect(r, 9, theme::surface);
+  c.fillRRect(r, 9, light::surface);
   c.pushClipRRect(r.inset(1), 8);
   Rect bar{r.x + 1, r.y + 1, r.w - 2, 34};
   c.fillRect(bar, Color::rgb(0xf3f6fa));
-  c.fillRect(Rect{bar.x, bar.bottom() - 1, bar.w, 1}, theme::border);
+  c.fillRect(Rect{bar.x, bar.bottom() - 1, bar.w, 1}, light::border);
   const Color dots[3] = {Color::rgb(0xff6b6b), Color::rgb(0xf7b955), Color::rgb(0x6ccb5f)};
   for (int i = 0; i < 3; ++i) c.fillEllipse({bar.x + 12 + 4 + static_cast<float>(i) * 15.0f, bar.y + 16.5f}, 4, 4, dots[i]);
   c.text(title, Rect{bar.x + 65, bar.y, bar.w - 80, 33}, ts(11.5f, Color::rgb(0x333a44)));
   c.popClip();
-  c.strokeRRect(r, 9, theme::accent.withAlpha(0.16f));
+  c.strokeRRect(r, 9, light::accent.withAlpha(0.16f));
   return {r.x + 1, r.y + 1 + 34};
 }
 
@@ -90,7 +96,7 @@ void drawSheet(Canvas& c, Point origin) {
       Color fg = col == 0 ? Color::rgb(0x6d7682) : r == 0 ? Color::rgb(0x14181d) : Color::rgb(0x333a44);
       bool bold = r == 0;
       if (hi[r][col]) {
-        fg = theme::accent;
+        fg = light::accent;
         bold = true;
       }
       c.text(rows[r][col], Rect{cell.x + 8, cell.y, cell.w - 8, cell.h - 1}, ts(11, fg, bold, true));
@@ -117,8 +123,8 @@ void drawTaskManager(Canvas& c, Point origin) {
   float top = y0 + (areaH - 106.0f) * 0.5f;
   Point ctr{rx + 59.0f, top + 43.0f};
   float k = 86.0f / 36.0f;
-  drawRing(c, ctr, 15 * k, 3 * k, (94.2f - 66.0f) / 94.2f, Color::rgb(0xe4e9f0), theme::accent);
-  TextStyle cs = ts(10.5f, theme::muted);
+  drawRing(c, ctr, 15 * k, 3 * k, (94.2f - 66.0f) / 94.2f, Color::rgb(0xe4e9f0), light::accent);
+  TextStyle cs = ts(10.5f, light::muted);
   cs.h = HAlign::Center;
   c.text(L"GPU 30% · CPU 12%", Rect{rx - 10, top + 92, 138, 14}, cs);
 }
@@ -129,7 +135,7 @@ void drawTaskbar(Canvas& c, const Rect& area) {
   Rect tb{std::round(area.cx() - w * 0.5f) + 1, area.bottom() - 13 - h, w, h};
   softShadow(c, tb, 12, 8, 24, Color::rgb(0x1f324a, 0.14f));
   c.fillRRect(tb, 12, Color::rgb(0xffffff, 0.78f));
-  c.strokeRRect(tb, 12, theme::accent.withAlpha(0.16f));
+  c.strokeRRect(tb, 12, light::accent.withAlpha(0.16f));
   float x = tb.x + 1 + 10 + 1;
   float cy = tb.cy();
   struct Item {
@@ -144,10 +150,10 @@ void drawTaskbar(Canvas& c, const Rect& area) {
     }
     Rect ti{x, cy - 16, 32, 32};
     if (items[i].on) {
-      c.fillRRect(ti, 7, theme::accentSoft);
-      c.strokeRRect(ti, 7, theme::accent.withAlpha(0.22f));
+      c.fillRRect(ti, 7, light::accentSoft);
+      c.strokeRRect(ti, 7, light::accent.withAlpha(0.22f));
     }
-    drawIcon(c, items[i].icon, {ti.cx() - 8.5f, ti.cy() - 8.5f}, 17.0f, items[i].on ? theme::accent : Color::rgb(0x3a424d),
+    drawIcon(c, items[i].icon, {ti.cx() - 8.5f, ti.cy() - 8.5f}, 17.0f, items[i].on ? light::accent : Color::rgb(0x3a424d),
              1.8f);
     x += 32 + 6;
   }
@@ -194,7 +200,7 @@ void DemoFrameRenderer::paint(Canvas& c, const Rect& area) const {
   (void)kDesignW;
 
   // Grid 44 px, 1 px lines.
-  const Color gl = theme::accent.withAlpha(0.05f);
+  const Color gl = light::accent.withAlpha(0.05f);
   for (float x = 0; x < d.w; x += 44) c.fillRect(Rect{x, 0, 1, d.h}, gl);
   for (float y = 0; y < d.h; y += 44) c.fillRect(Rect{0, y, d.w, 1}, gl);
 

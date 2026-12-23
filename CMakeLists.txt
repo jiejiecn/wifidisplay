@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ExtendedDisplay
-  VERSION 0.2.6
+  VERSION 0.2.8
   DESCRIPTION "Wireless extended display: Host (Win10/11) + Display (Win7~11 / Android 11+)"
   LANGUAGES CXX)
 enable_language(C)  # third_party/monocypher

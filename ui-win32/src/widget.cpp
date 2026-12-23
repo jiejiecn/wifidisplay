@@ -90,7 +90,7 @@ void Page::paint(Canvas& c) {
     float trackH = bounds.h - 8;
     float thumbH = std::max(30.0f, trackH * bounds.h / contentH_);
     float y = bounds.y + 4 + (trackH - thumbH) * (scrollY_ / maxScroll);
-    c.fillRRect(Rect{bounds.right() - 7, y, 4, thumbH}, 2, Color::rgb(0x000000, 0.18f));
+    c.fillRRect(Rect{bounds.right() - 7, y, 4, thumbH}, 2, Color::rgb(0xffffff, 0.18f));
   }
   c.popClip();
 }

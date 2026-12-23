@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "ed/ui/app_icon.h"
+#include "ed/ui/cosmos.h"
 #include "ed/ui/icons.h"
 
 #ifndef WM_DPICHANGED
@@ -104,6 +105,7 @@ Window::~Window() {
     SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0);
     DestroyWindow(hwnd_);
   }
+  if (editBrush_) DeleteObject(editBrush_);
   if (bigIcon_) DestroyIcon(bigIcon_);
   if (smallIcon_) DestroyIcon(smallIcon_);
 }
@@ -324,7 +326,7 @@ Rect Window::titleButtonRect(int idx) const {
   float bw = theme::titleButtonWidth;
   // Without a maximize button, minimize sits next to close.
   const int fromRight = cfg_.resizable ? 3 - idx : idx == 2 ? 1 : 2;
-  return {width_ - b - bw * static_cast<float>(fromRight), b, bw, theme::titleBarHeight - 1.0f};
+  return {width_ - b - bw * static_cast<float>(fromRight), b, bw, theme::captionButtonHeight};
 }
 
 int Window::titleButtonAt(Point p) const {
@@ -338,38 +340,39 @@ int Window::titleButtonAt(Point p) const {
 
 void Window::paintTitleBar(Canvas& c) {
   float b = borderWidth();
-  Rect tb{b, b, width_ - 2 * b, theme::titleBarHeight};
-  c.fillRect(tb, Color::rgb(0xffffff, 0.72f));
-  c.fillRect(Rect{tb.x, tb.bottom() - 1.0f, tb.w, 1.0f}, theme::border);
-
-  c.appIcon(Rect{b + 13.0f, b + (theme::titleBarHeight - 1.0f - 20.0f) * 0.5f, 20.0f, 20.0f});
+  c.appIcon(Rect{b + theme::captionIconLeft, b + theme::captionIconTop, theme::captionIconSize, theme::captionIconSize});
   TextStyle ts;
-  ts.size = 12.0f;
-  ts.color = active_ ? Color::rgb(0x2b3138) : theme::dim;
-  c.text(cfg_.title, Rect{b + 42.0f, b, width_ - 42.0f - (cfg_.resizable ? 3 : 2) * theme::titleButtonWidth - b, theme::titleBarHeight - 1}, ts);
+  ts.size = theme::captionTextSize;
+  ts.bold = true;
+  ts.color = active_ ? theme::captionText : theme::dim;
+  const float buttons = (cfg_.resizable ? 3 : 2) * theme::titleButtonWidth;
+  c.text(cfg_.caption.empty() ? cfg_.title : cfg_.caption,
+         Rect{b + theme::captionTextLeft, b, width_ - theme::captionTextLeft - buttons - b, theme::titleBarHeight - 1}, ts);
 
   for (int i = 0; i < 3; ++i) {
     if (i == 1 && !cfg_.resizable) continue;
     Rect r = titleButtonRect(i);
     bool hov = titleHover_ == i, pr = titlePressed_ == i && hov;
-    Color glyph = Color::rgb(0x4a525d);
+    Color glyph = theme::captionGlyph;
     if (i == 2 && hov) {
-      c.fillRect(r, pr ? Color::rgb(0xa32316) : theme::danger);
+      c.fillRect(r, pr ? theme::closePressed : theme::closeHover);
       glyph = theme::white;
     } else if (hov) {
-      c.fillRect(r, Color::rgb(0x000000, pr ? 0.10f : 0.06f));
+      c.fillRect(r, pr ? theme::captionPressed : theme::captionHover);
     }
     int kind = i == 0 ? 0 : i == 1 ? (maximized_ ? 2 : 1) : 3;
     drawCaptionGlyph(c, kind, {r.cx(), r.cy()}, glyph);
   }
 }
 
+void Window::paintBackground(Canvas& c) { cosmos::drawBackdrop(c, {width_, height_}); }
+
 void Window::paintAll(Canvas& c) {
-  c.fillRRectGradient(Rect{0, 0, width_, height_}, 0, theme::win, theme::win2, 180);
+  paintBackground(c);
   if (!fullscreen_ && !titleHidden_) paintTitleBar(c);
   root_->paint(c);
   for (auto& o : overlays_) o->paint(c);
-  if (borderWidth() > 0) c.strokeRect(Rect{0, 0, width_, height_}, Color::rgb(0x000000, 0.12f));
+  if (borderWidth() > 0) c.strokeRect(Rect{0, 0, width_, height_}, theme::frame);
 }
 
 void Window::ensureTarget() {
@@ -623,6 +626,17 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
     case WM_ERASEBKGND:
       return 1;
+    case WM_CTLCOLOREDIT: {
+      const auto ref = [](Color color) {
+        const auto byte = [](float v) { return static_cast<BYTE>(std::lround(v * 255.0f)); };
+        return RGB(byte(color.r), byte(color.g), byte(color.b));
+      };
+      const HDC dc = reinterpret_cast<HDC>(w);
+      SetTextColor(dc, ref(theme::fieldText));
+      SetBkColor(dc, ref(theme::editFill));
+      if (!editBrush_) editBrush_ = CreateSolidBrush(ref(theme::editFill));
+      return reinterpret_cast<LRESULT>(editBrush_);
+    }
     case WM_PAINT:
       graveyard_.clear();
       paintWindow();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What the driver card on 屏幕 says (docs/02-architecture.md section 3.3, 界面规则). Pure, so that the mock and
+// What the driver card of the main view says (docs/02-architecture.md section 3.3, 界面规则). Pure, so that the mock and
 // the tests use the same words.
 #pragma once
 #include <string>
