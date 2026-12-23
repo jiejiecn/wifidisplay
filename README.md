@@ -2,7 +2,7 @@
 
 把同一局域网里的 Windows 电脑、Android 电视、盒子或投影仪用作 Windows 或 macOS 电脑的第二块屏幕。新屏幕会出现在系统的显示器设置中，可以调整位置并把窗口拖过去。Windows 需要先安装扩展屏组件（不安装也能连接，但只能镜像主屏）；macOS 不用安装组件，只需授予「屏幕录制」权限。
 
-正式版见 [GitHub Releases](https://github.com/jiejiecn/wifidisplay/releases)。Windows 下载 `win-x64.zip`，Mac 按芯片选择 `macos-arm64.zip` 或 `macos-x86_64.zip`，Android 下载 `android.apk`。完整文件名含版本号；`Source code` 是源码，不是安装包。
+正式版见 [GitHub Releases](https://github.com/jiejiecn/wifidisplay/releases)。Windows 下载 `win-x64.zip`，Mac 按芯片选择 `macos-arm64.zip` 或 `macos-x86_64.zip`，Android 11 及以上设备下载 `android.apk`；Android 6.0 小米电视实测使用的是单独的兼容测试包。完整文件名含版本号；`Source code` 是源码，不是安装包。
 
 ## 功能
 
@@ -13,20 +13,42 @@
 
 ## 支持的环境
 
-| 角色 | 系统与要求 |
-| --- | --- |
-| **电脑端** `ed-host.exe` | Windows 10 / 11 x64，需要 H.264 编码能力。独立扩展屏需要管理员权限安装虚拟显示驱动和系统服务。 |
-| **电脑端** `ED Host.app` | macOS 13.3 或更高，Apple 芯片或 Intel。需要「屏幕录制」权限。独立扩展屏使用系统的私有接口，系统大版本更新后可能失效，这时只能镜像主屏。 |
-| **Windows 显示端** `ed-display.exe` | 目标为 Windows 7 SP1 至 Windows 11 x64，需要 Direct3D 11 和 Media Foundation；Windows 7 尚未实机验证。 |
-| **Android 显示端** | Android 11（API 30）或更高，支持 `arm64-v8a` 或 `armeabi-v7a`，需要 MediaCodec H.264 解码。界面面向横屏和遥控器；实测设备与安装详情见 [Android 显示端说明](display-android/README.md)。 |
+| 平台 | 电脑端（发送桌面画面） | 显示端（接收并显示画面） |
+| --- | --- | --- |
+| **Windows** | Windows 10 / 11 x64，运行 `ed-host.exe`，需要 H.264 编码能力。独立扩展需管理员安装扩展屏组件；不装可镜像主屏。 | 运行 `ed-display.exe`，需要 Direct3D 11 和 Media Foundation。目标为 Windows 7 SP1 至 Windows 11 x64；Windows 7 尚未实机验证。 |
+| **macOS** | macOS 13.3 及以上，Apple 芯片或 Intel，运行 `ED Host.app`。需授予「屏幕录制」权限，无需安装驱动。 | 不支持。Mac 可发送画面，但不能用本项目接收画面。 |
+| **Android** | 不支持。 | 电视、电视盒子或投影仪，需支持横屏和 MediaCodec H.264 解码。标准 APK 要求 Android 11（API 30）及以上，支持 `arm64-v8a` 和 `armeabi-v7a`。 |
+
+**Android 真机实测：**
+
+| 设备 | 底层 Android 版本 | 测试结果 |
+| --- | --- | --- |
+| 小米电视 | **Android 6.0（API 23）** | 已使用 `0.2.5-mitv23` 兼容测试包运行成功。这是目前实测的最低版本；标准 APK 不能安装在 Android 6.0 上。 |
+| 坚果投影仪 | **Android 11（API 30）** | 已作为显示端运行成功，系统版本满足标准 APK 要求。 |
+
+兼容测试包不在当前自动发布产物中。其他电视和投影仪请按底层 Android 版本、CPU 架构和解码能力判断，详见 [Android 显示端说明](display-android/README.md)。
 
 设备之间需通过局域网 IPv4 互通，允许 TCP 控制连接和 UDP 视频流量；不要求联网。建议使用网线或稳定的 Wi-Fi。设备解码性能不足时，可先试 **720p / 30 FPS**。
 
+## 界面预览
+
+**Windows · 程序截图**（使用演示设备和配对码）
+
+| 电脑端：查看、连接和管理屏幕 | 显示端：在电脑上输入这里的六位码 |
+| --- | --- |
+| ![Windows 电脑端的屏幕列表](docs/screenshots/windows-host.png) | ![Windows 显示端等待配对](docs/screenshots/windows-display.png) |
+
+**macOS · 电脑端程序截图**
+
+| 选择屏幕：查看附近设备及配对状态 | 我的屏幕：客厅电视已连接 |
+| --- | --- |
+| ![macOS 电脑端列出附近的会议室投影和客厅电视](docs/screenshots/macos-host-connect.png) | ![macOS 电脑端显示客厅电视已连接，可调整位置或断开](docs/screenshots/macos-host-screens.png) |
+
 ## 开始使用
 
-1. 在另一台 Windows 电脑上运行 `ed-display.exe`，或在 Android 设备安装并打开「无线扩展屏」，保持应用在前台。
-2. 在电脑端运行 `ed-host.exe`，选择「添加屏幕」，选中设备并输入显示端上的六位码。搜不到时，手动填写显示端显示的地址。
-3. 如需独立扩展屏，在电脑端安装「扩展屏组件」，再到 Windows「显示设置」选择扩展并排列屏幕。
+1. **先打开显示端。** 在另一台 Windows 电脑上运行 `ed-display.exe`，或在 Android 电视、盒子、投影仪上安装对应的 APK，打开「无线扩展屏」并保持在前台。
+2. **再从电脑发起配对。** Windows 打开 `ed-host.exe`，Mac 打开 `ED Host.app`。选择「添加屏幕」，选中设备，在电脑上输入显示端的六位码。搜不到设备时，手动填写显示端显示的地址。
+3. **排列扩展屏。** Windows 需先安装「扩展屏组件」，再到「显示设置」选择扩展并排列屏幕。Mac 在首次授权后，到「系统设置 › 显示器」排列屏幕。macOS 的虚拟屏依赖系统私有接口，系统升级后若接口不可用，只能镜像主屏。
 
 ### macOS 电脑端第一次打开
 
