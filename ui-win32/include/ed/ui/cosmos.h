@@ -36,15 +36,18 @@ struct Art {
   float width, height, centreX, centreY;
 };
 inline constexpr Art kOrbit{101, 484, 500, 231, 289};  // res/orbit.png
-inline constexpr Art kRadar{102, 432, 432, 241, 308};  // host-windows/res/radar.png
+// The radar of 添加屏幕 in three layers (host-windows/res/radar*.png): base, sweep (turns about the centre), top.
+inline constexpr Art kRadar{102, 432, 432, 241, 308};
+inline constexpr Art kRadarSweep{103, 432, 432, 241, 308};
+inline constexpr Art kRadarTop{104, 432, 432, 241, 308};
 // In a window below 896x560 the illustration is smaller and further left: where the point (x, y) of the full window
 // goes, and by what factor sizes shrink.
 struct ArtPlace {
   float x, y, scale;
 };
 ArtPlace artPlace(Size window, float x, float y);
-// Nothing when the exe has no such resource.
-void drawArt(Canvas& c, Size window, const Art& art);
+// Turned clockwise about its centre by `degrees`. Nothing when the exe has no such resource.
+void drawArt(Canvas& c, Size window, const Art& art, float degrees = 0);
 
 // The column beside the illustration, x 495..850 of the 896x560 window, for a view filling the window below the title
 // bar. In a narrower one it keeps its width and moves left, over the space of the illustration.

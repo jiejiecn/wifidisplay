@@ -126,29 +126,44 @@ float runsWidth(const std::vector<Run>& runs) {
 }
 
 // ------------------------------------------------------------------- Canvas
-Canvas::Canvas(ID2D1RenderTarget* rt) : rt_(rt) { rt_->CreateSolidColorBrush(D2D1::ColorF(0), &brush_); }
+Canvas::Canvas(ID2D1RenderTarget* rt, BitmapCache* bitmaps) : rt_(rt), bitmaps_(bitmaps) {
+  rt_->CreateSolidColorBrush(D2D1::ColorF(0), &brush_);
+}
+
+bool Canvas::culled(const Rect& r, float spill) const {
+  if (!partial_) return false;
+  D2D1_MATRIX_3X2_F transform;
+  rt_->GetTransform(&transform);
+  if (!D2D1::Matrix3x2F::ReinterpretBaseType(&transform)->IsIdentity()) return false;
+  return r.right() + spill <= dirty_.x || r.x - spill >= dirty_.right() || r.bottom() + spill <= dirty_.y ||
+         r.y - spill >= dirty_.bottom();
+}
 
 void Canvas::setColor(Color c) { brush_->SetColor(toD2D(c)); }
 
 void Canvas::clear(Color c) { rt_->Clear(toD2D(c)); }
 
 void Canvas::fillRect(const Rect& r, Color c) {
+  if (culled(r)) return;
   setColor(c);
   rt_->FillRectangle(toD2D(r), brush_.Get());
 }
 
 void Canvas::strokeRect(const Rect& r, Color c, float w) {
+  if (culled(r)) return;
   setColor(c);
   rt_->DrawRectangle(toD2D(r.inset(w * 0.5f)), brush_.Get(), w);
 }
 
 void Canvas::fillRRect(const Rect& r, float radius, Color c) {
+  if (culled(r)) return;
   setColor(c);
   float rad = clampRadius(r, radius);
   rt_->FillRoundedRectangle(D2D1::RoundedRect(toD2D(r), rad, rad), brush_.Get());
 }
 
 void Canvas::strokeRRect(const Rect& r, float radius, Color c, float w) {
+  if (culled(r)) return;
   setColor(c);
   Rect in = r.inset(w * 0.5f);
   float rad = clampRadius(in, radius - w * 0.5f);
@@ -160,6 +175,7 @@ void Canvas::fillRRectGradient(const Rect& r, float radius, Color c0, Color c1, 
 }
 
 void Canvas::fillGradient(const Rect& r, float radius, float cssAngleDeg, const std::vector<GradStop>& stops) {
+  if (culled(r)) return;
   const float pi = 3.14159265f;
   float a = cssAngleDeg * pi / 180.0f;
   float dx = std::sin(a), dy = -std::cos(a);
@@ -183,6 +199,7 @@ void Canvas::fillGradient(const Rect& r, float radius, float cssAngleDeg, const 
 }
 
 void Canvas::fillRadial(const Rect& area, Point center, float rx, float ry, Color inner, float stopFrac) {
+  if (culled(area)) return;
   D2D1_GRADIENT_STOP stops[3] = {{0.0f, toD2D(inner)},
                                  {stopFrac, toD2D(inner.withAlpha(0.0f))},
                                  {1.0f, toD2D(inner.withAlpha(0.0f))}};
@@ -196,16 +213,19 @@ void Canvas::fillRadial(const Rect& area, Point center, float rx, float ry, Colo
 }
 
 void Canvas::fillEllipse(Point c, float rx, float ry, Color col) {
+  if (culled({c.x - rx, c.y - ry, 2 * rx, 2 * ry})) return;
   setColor(col);
   rt_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y), rx, ry), brush_.Get());
 }
 
 void Canvas::strokeEllipse(Point c, float rx, float ry, Color col, float w) {
+  if (culled({c.x - rx, c.y - ry, 2 * rx, 2 * ry})) return;
   setColor(col);
   rt_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y), rx, ry), brush_.Get(), w, Factories::get().roundStroke());
 }
 
 void Canvas::line(Point a, Point b, Color c, float w) {
+  if (culled({std::min(a.x, b.x), std::min(a.y, b.y), std::fabs(b.x - a.x), std::fabs(b.y - a.y)})) return;
   setColor(c);
   rt_->DrawLine(D2D1::Point2F(a.x, a.y), D2D1::Point2F(b.x, b.y), brush_.Get(), w, Factories::get().roundStroke());
 }
@@ -238,6 +258,7 @@ void Canvas::pushClip(const Rect& r) {
 
 void Canvas::pushClipRRect(const Rect& r, float radius) {
   ComPtr<ID2D1RoundedRectangleGeometry> g;
+  if (culled(r)) return pushClip(r);  // nothing inside can show: no layer needed
   float rad = clampRadius(r, radius);
   Factories::get().d2d()->CreateRoundedRectangleGeometry(D2D1::RoundedRect(toD2D(r), rad, rad), &g);
   ComPtr<ID2D1Layer> layer;
@@ -256,7 +277,7 @@ void Canvas::popClip() {
 }
 
 void Canvas::text(std::wstring_view s, const Rect& r, const TextStyle& st) {
-  if (s.empty() || r.w <= 0 || r.h <= 0) return;
+  if (s.empty() || r.w <= 0 || r.h <= 0 || culled(r, 12)) return;  // glyphs may reach past the box
   auto lay = Factories::get().layout(s, st, r.w, r.h);
   if (!lay) return;
   setColor(st.color);

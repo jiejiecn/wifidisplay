@@ -51,6 +51,7 @@ struct Pen {
 }  // namespace
 
 void drawIcon(Canvas& c, Icon icon, Point tl, float size, Color color, float strokeUnits) {
+  if (c.culled({tl.x, tl.y, size, size})) return;
   float s = size / 24.0f;
   Pen g{c, tl.x, tl.y, s, color, strokeUnits * s};
   switch (icon) {

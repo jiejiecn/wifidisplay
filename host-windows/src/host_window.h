@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <array>
+#include <chrono>
 
 #include "ed/ui/tray_icon.h"
 #include "ed/ui/window.h"
@@ -30,8 +31,14 @@ class HostWindow : public ed::ui::Window {
   void setTray(ed::ui::TrayIcon* tray) { tray_ = tray; }
   // Shows the window again (hidden or minimized) and brings it to the front.
   void open();
+  // The sweep of 添加屏幕: whether its timer runs, and how far it has turned in all.
+  bool radarRunning() const { return radarTimer_ != 0; }
+  double radarSwept() const { return radarSwept_; }
 
  protected:
+  // What the sweep needs besides the page: a window the user can see, and animations not turned off in Windows.
+  virtual bool onScreen() const;
+  virtual bool animationsOn() const;
   void layoutContent(const ed::ui::Rect& area) override;
   void paintBackground(ed::ui::Canvas& c) override;
   bool onKeyDown(UINT vk) override;
@@ -40,6 +47,10 @@ class HostWindow : public ed::ui::Window {
  private:
   // Opens or closes the code dialog as the view model says.
   void syncDialog();
+  bool radarWanted() const;
+  // Starts, advances or stops the sweep; each paint of the window calls it.
+  void syncRadar();
+  void stopRadar();
 
   IHostViewModel& vm_;
   ed::ui::TrayIcon* tray_ = nullptr;
@@ -50,6 +61,9 @@ class HostWindow : public ed::ui::Window {
   SettingsDialog* settings_ = nullptr;
   std::array<HostPage*, 3> pages_{};
   PageId current_ = PageId::Screens;
+  int radarTimer_ = 0;  // 0: stopped
+  double radarSwept_ = 0;  // degrees
+  std::chrono::steady_clock::time_point radarAt_;  // up to when radarSwept_ counts, while running
 };
 
 }  // namespace ed::host

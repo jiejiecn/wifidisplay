@@ -4,3 +4,5 @@
 1 RT_MANIFEST "host.manifest"
 101 RCDATA "../../ui-win32/res/orbit.png"
 102 RCDATA "radar.png"
+103 RCDATA "radar-sweep.png"
+104 RCDATA "radar-top.png"

@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -82,10 +83,24 @@ struct Run {
 };
 float runsWidth(const std::vector<Run>& runs);
 
+// Bitmaps on the device of one render target, by resource id. Whoever owns the target keeps them and empties this
+// when it makes a new target.
+using BitmapCache = std::map<int, ComPtr<ID2D1Bitmap>>;
+
 class Canvas {
  public:
-  explicit Canvas(ID2D1RenderTarget* rt);
+  explicit Canvas(ID2D1RenderTarget* rt, BitmapCache* bitmaps = nullptr);
   ID2D1RenderTarget* target() const { return rt_; }
+  BitmapCache* bitmaps() const { return bitmaps_; }  // null offscreen
+  // Only this part is being repainted (the caller clips to it): what lies outside is not drawn at all, so that a
+  // repaint of a part costs about that part.
+  void setDirty(const Rect& area) {
+    dirty_ = area;
+    partial_ = true;
+  }
+  // Whether nothing drawn within `r`, give or take `spill`, can show. Never under a transform of the target: `r` is
+  // then not in the coordinates of the dirty area.
+  bool culled(const Rect& r, float spill = 4.0f) const;
 
   void clear(Color c);
   void fillRect(const Rect& r, Color c);
@@ -129,6 +144,9 @@ class Canvas {
  private:
   void setColor(Color c);
   ID2D1RenderTarget* rt_;
+  BitmapCache* bitmaps_;
+  Rect dirty_;
+  bool partial_ = false;
   ComPtr<ID2D1SolidColorBrush> brush_;
   struct ClipEntry {
     bool layer;

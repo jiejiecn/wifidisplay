@@ -182,6 +182,14 @@ void Window::invalidate() {
   if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void Window::invalidate(const Rect& area) {
+  if (!hwnd_) return;
+  const float s = dpiScale();
+  const RECT px{static_cast<LONG>(std::floor(area.x * s)), static_cast<LONG>(std::floor(area.y * s)),
+                static_cast<LONG>(std::ceil(area.right() * s)), static_cast<LONG>(std::ceil(area.bottom() * s))};
+  InvalidateRect(hwnd_, &px, FALSE);
+}
+
 int Window::setTimer(UINT ms, std::function<void()> fn) {
   int id = nextTimer_++;
   timers_[id] = std::move(fn);
@@ -383,20 +391,34 @@ void Window::ensureTarget() {
   props.dpiX = static_cast<float>(dpi_);
   props.dpiY = static_cast<float>(dpi_);
   D2D1_HWND_RENDER_TARGET_PROPERTIES hp = D2D1::HwndRenderTargetProperties(
-      hwnd_, D2D1::SizeU(static_cast<UINT>(std::max<LONG>(rc.right, 1)), static_cast<UINT>(std::max<LONG>(rc.bottom, 1))));
+      hwnd_, D2D1::SizeU(static_cast<UINT>(std::max<LONG>(rc.right, 1)), static_cast<UINT>(std::max<LONG>(rc.bottom, 1))),
+      D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS);
+  bitmaps_.clear();
   Factories::get().d2d()->CreateHwndRenderTarget(props, hp, &rt_);
 }
 
 void Window::paintWindow() {
   PAINTSTRUCT ps;
   BeginPaint(hwnd_, &ps);
+  const bool fresh = !rt_;  // a new target has no pixels to keep
   ensureTarget();
   if (rt_) {
     rt_->BeginDraw();
+    // Only what is invalid is drawn: an animation repaints a part of the window many times a second.
+    const float s = 96.0f / static_cast<float>(dpi_);
+    const RECT& r = ps.rcPaint;
+    RECT all;
+    GetClientRect(hwnd_, &all);
+    const bool part = !fresh && !IsRectEmpty(&r) && !EqualRect(&r, &all);
+    if (part)
+      rt_->PushAxisAlignedClip(D2D1::RectF(r.left * s, r.top * s, r.right * s, r.bottom * s),
+                               D2D1_ANTIALIAS_MODE_ALIASED);
     {
-      Canvas c(rt_.Get());
+      Canvas c(rt_.Get(), &bitmaps_);
+      if (part) c.setDirty({r.left * s, r.top * s, (r.right - r.left) * s, (r.bottom - r.top) * s});
       paintAll(c);
     }
+    if (part) rt_->PopAxisAlignedClip();
     HRESULT hr = rt_->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET) {
       rt_.Reset();
@@ -677,6 +699,9 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         invalidate();
       }
       return 0;
+    case WM_SETTINGCHANGE:
+      invalidate();  // what a view reads while painting may have changed (animations on or off)
+      break;
     case WM_DPICHANGED:
       applyDpi(HIWORD(w), reinterpret_cast<const RECT*>(l));
       return 0;

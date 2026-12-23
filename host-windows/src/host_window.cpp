@@ -5,11 +5,19 @@
 
 #include <imm.h>
 
+#include <algorithm>
+
+#include "radar.h"
+
 namespace ed::host {
 
 using namespace ed::ui;
 
 namespace {
+constexpr UINT kRadarFrameMs = 30;  // about 32 frames a second with the usual timer resolution
+// The most one frame advances the sweep: after a stall or sleep it carries on instead of jumping.
+constexpr double kRadarMaxStepSeconds = 0.1;
+
 Window::Config makeConfig() {
   Window::Config c;
   c.title = L"无线扩展屏 · 电脑端";
@@ -123,6 +131,44 @@ void HostWindow::open() {
   ed::ui::TrayIcon::showWindow(hwnd());
   if (current_ == PageId::Connect) vm_.setConnectPageVisible(true);
   if (dialog_) SetFocus(hwnd());
+  invalidate();  // painting starts the sweep again
+}
+
+bool HostWindow::onScreen() const { return hwnd() && IsWindowVisible(hwnd()) && !IsIconic(hwnd()); }
+
+bool HostWindow::animationsOn() const {
+  BOOL on = TRUE;
+  SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
+  return on != FALSE;
+}
+
+bool HostWindow::radarWanted() const {
+  return current_ == PageId::Connect && !hasOverlay() && onScreen() && animationsOn();
+}
+
+void HostWindow::syncRadar() {
+  if (!animationsOn()) radarSwept_ = 0;  // the still picture
+  if (!radarWanted()) return stopRadar();
+  const auto now = std::chrono::steady_clock::now();
+  if (radarTimer_) {
+    const double step = std::chrono::duration<double>(now - radarAt_).count();
+    radarSwept_ += std::min(step, kRadarMaxStepSeconds) * kRadarDegreesPerSecond;
+  } else {
+    // A hidden or minimized window is not painted, so the tick is what notices it.
+    radarTimer_ = setTimer(kRadarFrameMs, [this] {
+      if (radarWanted())
+        invalidate(radarArea(logicalSize()));
+      else
+        stopRadar();
+    });
+  }
+  radarAt_ = now;
+}
+
+void HostWindow::stopRadar() {
+  if (!radarTimer_) return;
+  killTimer(radarTimer_);
+  radarTimer_ = 0;
 }
 
 void HostWindow::layoutContent(const Rect& area) {
@@ -132,7 +178,9 @@ void HostWindow::layoutContent(const Rect& area) {
 void HostWindow::paintBackground(Canvas& c) {
   Window::paintBackground(c);
   if (current_ == PageId::Screens) cosmos::drawArt(c, logicalSize(), cosmos::kOrbit);
-  if (current_ == PageId::Connect) cosmos::drawArt(c, logicalSize(), cosmos::kRadar);
+  // Offscreen (--screenshot) is always the still picture.
+  if (c.bitmaps()) syncRadar();
+  if (current_ == PageId::Connect) drawRadar(c, logicalSize(), c.bitmaps() ? radarSwept_ : 0.0);
 }
 
 bool HostWindow::onKeyDown(UINT vk) {

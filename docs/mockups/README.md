@@ -88,14 +88,16 @@ msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-facto
 - 主界面右栏顶部是本机名称、连接状态和「设置」；每台屏幕一行，设置卡片改为「单个屏幕的设置」对话框，改动只在点「应用更改」时保存。
 - 「屏幕排列」改为「调整屏幕位置」（插图下方进入），「连接」改为「添加屏幕」（雷达插图），「关于」并入「设置」对话框。
 
-插图 `host-windows/res/radar.png`（864×864，透明底）的重新导出：打开源文件的 `#radar`，2 倍缩放、透明背景截图：
+「添加屏幕」的雷达分三层（各 864×864，透明底）：源文件的 `#radar-base` → `host-windows/res/radar.png`，`#radar-sweep` → `radar-sweep.png`，`#radar-top` → `radar-top.png`；`#radar` 是合成后的整张（`05` 的静止画面）。重新导出（三个锚点各一次）：2 倍缩放、透明背景截图：
 
 ```bash
 msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
   --default-background-color=00000000 --window-size=432,432 \
   --screenshot="<repo>/host-windows/res/radar.png" \
-  "file:///<repo>/docs/mockups/style-cosmos-v7-host.html#radar"
+  "file:///<repo>/docs/mockups/style-cosmos-v7-host.html#radar-base"
 ```
+
+动画：扫描层绕圆心顺时针匀速旋转，4.5 秒一圈；亮边扫过光点时该处亮起，随后 60°（0.75 秒）内淡出。静止画面是第一帧；窗口隐藏或最小化、有对话框时暂停，Windows 关闭动画时停在静止画面。
 
 ### 显示端 v5：简化主界面（2026-12-23，界面样式已被 v6 取代）
 

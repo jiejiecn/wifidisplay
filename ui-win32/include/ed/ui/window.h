@@ -54,6 +54,8 @@ class Window {
   bool titleBarHidden() const { return titleHidden_; }
 
   void invalidate();
+  // Repaints that part (logical px) only: the rest of the window keeps its pixels.
+  void invalidate(const Rect& area);
   void relayout();
   int setTimer(UINT ms, std::function<void()> fn);
   void killTimer(int id);
@@ -139,6 +141,7 @@ class Window {
   int titleHover_ = -1, titlePressed_ = -1;
 
   ComPtr<ID2D1HwndRenderTarget> rt_;
+  BitmapCache bitmaps_;  // of rt_
   std::map<int, std::function<void()>> timers_;
   int nextTimer_ = 1;
 };

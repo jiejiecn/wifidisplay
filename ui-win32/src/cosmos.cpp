@@ -103,12 +103,38 @@ std::wstring fitName(const std::wstring& prefix, std::wstring name, const std::w
 }
 
 // ------------------------------------------------------------------------------ the window
-void drawBackdrop(Canvas& c, Size window) {
+namespace {
+void paintBackdrop(Canvas& c, Size window) {
   const Rect all{0, 0, window.w, window.h};
   c.fillGradient(all, 0, 126,
                  {{0.0f, Color::rgb(0x080f1e)}, {0.66f, Color::rgb(0x0c1121)}, {1.0f, Color::rgb(0x0d1322)}});
   c.fillRadial(all, {window.w * 0.24f, window.h * 0.47f}, window.w * 0.47f, window.h * 0.74f, Color::rgb(0x142a48),
                1.0f);
+}
+}  // namespace
+
+void drawBackdrop(Canvas& c, Size window) {
+  // The window keeps the gradients as a bitmap: making them is most of the cost of a frame of an animation.
+  if (BitmapCache* cache = c.bitmaps()) {
+    ID2D1RenderTarget* target = c.target();
+    ComPtr<ID2D1Bitmap>& bitmap = (*cache)[0];  // resource ids start at 1
+    // By pixels: another DPI can leave the logical size as it was.
+    const D2D1_SIZE_U pixels = target->GetPixelSize();
+    if (!bitmap || bitmap->GetPixelSize().width != pixels.width || bitmap->GetPixelSize().height != pixels.height) {
+      bitmap.Reset();
+      ComPtr<ID2D1BitmapRenderTarget> own;
+      if (SUCCEEDED(target->CreateCompatibleRenderTarget(D2D1::SizeF(window.w, window.h), pixels, &own))) {
+        own->BeginDraw();
+        {
+          Canvas painter(own.Get());
+          paintBackdrop(painter, window);
+        }
+        if (SUCCEEDED(own->EndDraw())) own->GetBitmap(&bitmap);
+      }
+    }
+    if (bitmap) return target->DrawBitmap(bitmap.Get(), D2D1::RectF(0, 0, window.w, window.h));
+  }
+  paintBackdrop(c, window);
 }
 
 ArtPlace artPlace(Size window, float x, float y) {
@@ -118,23 +144,34 @@ ArtPlace artPlace(Size window, float x, float y) {
           std::max(0.0f, std::min(column / kColumnX, height / kWindowHeight))};
 }
 
-void drawArt(Canvas& c, Size window, const Art& art) {
+void drawArt(Canvas& c, Size window, const Art& art, float degrees) {
   ID2D1RenderTarget* target = c.target();
   float dpiX = 96, dpiY = 96;
   target->GetDpi(&dpiX, &dpiY);
   const float scale = dpiX / 96.0f;
   const ArtPlace at = artPlace(window, art.centreX, art.centreY);
-  IWICBitmap* source = scaledArt(art.resource, static_cast<UINT>(std::lround(art.width * at.scale * scale)),
-                                 static_cast<UINT>(std::lround(art.height * at.scale * scale)));
-  if (!source) return;
+  const UINT width = static_cast<UINT>(std::lround(art.width * at.scale * scale));
+  const UINT height = static_cast<UINT>(std::lround(art.height * at.scale * scale));
+  // The window keeps the upload for its target (an animation draws every frame); offscreen it is made each time.
+  ComPtr<ID2D1Bitmap> once;
+  ComPtr<ID2D1Bitmap>& bitmap = c.bitmaps() ? (*c.bitmaps())[art.resource] : once;
+  if (!bitmap || bitmap->GetPixelSize().width != width || bitmap->GetPixelSize().height != height) {
+    bitmap.Reset();
+    IWICBitmap* source = scaledArt(art.resource, width, height);
+    if (!source || FAILED(target->CreateBitmapFromWicBitmap(source, &bitmap))) return;
+  }
   const float left = at.x - art.width * at.scale * 0.5f;
   const float top = at.y - art.height * at.scale * 0.5f;
-  // A new Direct2D bitmap each time: the target can be a different one (lost device, offscreen, DPI).
-  ComPtr<ID2D1Bitmap> bitmap;
-  if (FAILED(target->CreateBitmapFromWicBitmap(source, &bitmap))) return;
-  const D2D1_SIZE_U px = bitmap->GetPixelSize();
   const float x = std::round(left * scale) / scale, y = std::round(top * scale) / scale;
-  target->DrawBitmap(bitmap.Get(), D2D1::RectF(x, y, x + px.width / scale, y + px.height / scale));
+  const D2D1_RECT_F to = D2D1::RectF(x, y, x + width / scale, y + height / scale);
+  D2D1_MATRIX_3X2_F before;
+  target->GetTransform(&before);
+  if (degrees != 0)
+    target->SetTransform(
+        D2D1::Matrix3x2F::Rotation(degrees, D2D1::Point2F((to.left + to.right) * 0.5f, (to.top + to.bottom) * 0.5f)) *
+        before);
+  target->DrawBitmap(bitmap.Get(), to);
+  target->SetTransform(before);
 }
 
 Rect column(const Rect& view) {

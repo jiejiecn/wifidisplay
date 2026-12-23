@@ -12,6 +12,7 @@
 
 #include "host_window.h"
 #include "mock_host_view_model.h"
+#include "radar.h"
 
 namespace ed::host {
 namespace {
@@ -328,6 +329,129 @@ TEST_F(HostViewTest, AHiddenEditLeavesItsTextVisible) {
   EXPECT_TRUE(rendered((tooLong + L"1").c_str()) == rendered((tooLong + L"2222").c_str()));
   std::error_code ignored;
   std::filesystem::remove(png, ignored);
+}
+
+// ------------------------------------------------------------------------------ radar
+TEST(Radar, ASpeckGlowsAfterTheEdgePassesAndFades) {
+  const Point right{316, 216};  // at 3 o'clock: the edge, at 46 degrees in the still picture, is there after 44
+  for (const Point speck : kRadarSpecks) EXPECT_EQ(speckGlow(0, speck), 0.0f);
+  EXPECT_EQ(speckGlow(43.9, right), 0.0f);
+  EXPECT_NEAR(speckGlow(44.001, right), 1.0f, 0.001f);
+  EXPECT_GT(speckGlow(60, right), speckGlow(80, right));
+  EXPECT_GT(speckGlow(80, right), 0.0f);
+  EXPECT_EQ(speckGlow(105, right), 0.0f);
+  EXPECT_NEAR(speckGlow(360 * 3 + 44.001, right), 1.0f, 0.001f);
+  // Just before 12 o'clock the edge of the still picture has passed it, but not in this run.
+  const Point passed{191, 67};
+  EXPECT_EQ(speckGlow(1, passed), 0.0f);
+  EXPECT_GT(speckGlow(320, passed), 0.0f);
+}
+
+TEST(Radar, TheGlowSitsOnItsSpeckInAnyWindow) {
+  // Of the speck at (367, 282) of the picture, 151 right of and 66 below its centre.
+  const struct {
+    Size window;
+    Point at;
+  } cases[] = {{{896, 560}, {392.0f, 374.0f}}, {{896, 485}, {371.8f, 323.9f}},
+               {{853, 453}, {342.2f, 302.5f}}, {{780, 416}, {296.7f, 277.8f}}};
+  for (const auto& c : cases) {
+    const Point at = speckPlace(c.window, kRadarSpecks[1]);
+    EXPECT_NEAR(at.x, c.at.x, 0.1f) << c.window.w << "x" << c.window.h;
+    EXPECT_NEAR(at.y, c.at.y, 0.1f) << c.window.w << "x" << c.window.h;
+  }
+}
+
+// The test's window is never shown: what the sweep asks about it is set here.
+class RadarWindow : public HostWindow {
+ public:
+  using HostWindow::HostWindow;
+  bool shown = true, animations = true;
+  void paint() { SendMessageW(hwnd(), WM_PAINT, 0, 0); }
+  // Runs the message loop (the sweep's timer) for that long.
+  void run(DWORD ms) {
+    const ULONGLONG end = GetTickCount64() + ms;
+    while (GetTickCount64() < end) {
+      MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
+      MSG msg;
+      while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+    }
+  }
+
+ protected:
+  bool onScreen() const override { return shown; }
+  bool animationsOn() const override { return animations; }
+};
+
+struct RadarTest : ::testing::Test {
+  RadarTest() : win(vm) {
+    EXPECT_TRUE(win.create(GetModuleHandleW(nullptr)));
+    vm.onChanged = [this] { win.onModelChanged(); };
+    win.showPage(PageId::Connect);
+    win.paint();
+  }
+  FakeViewModel vm;
+  RadarWindow win;
+};
+
+TEST_F(RadarTest, TurnsOnlyOnAddScreen) {
+  EXPECT_TRUE(win.radarRunning());
+  win.run(150);
+  win.paint();
+  EXPECT_GT(win.radarSwept(), 5.0);
+  win.showPage(PageId::Screens);
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  win.showPage(PageId::Connect);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+}
+
+TEST_F(RadarTest, AStallDoesNotMakeItJump) {
+  const double before = win.radarSwept();
+  Sleep(500);  // no messages, as with a busy UI thread
+  win.paint();
+  EXPECT_LE(win.radarSwept() - before, 0.1 * kRadarDegreesPerSecond + 0.001);
+}
+
+TEST_F(RadarTest, StopsUnderADialog) {
+  vm.pair = {true, L"客厅电视"};
+  win.onModelChanged();
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  vm.closePairDialog();
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+  win.openSettings();
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  SendMessageW(win.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+}
+
+TEST_F(RadarTest, AHiddenWindowStopsItAndItResumesWhereItWas) {
+  win.run(100);
+  win.shown = false;
+  win.run(100);  // no paint: the timer notices
+  EXPECT_FALSE(win.radarRunning());
+  const double held = win.radarSwept();
+  win.run(300);
+  win.shown = true;
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
+  EXPECT_EQ(win.radarSwept(), held);
+}
+
+TEST_F(RadarTest, StandsStillWithoutAnimations) {
+  win.run(100);
+  win.animations = false;
+  win.paint();
+  EXPECT_FALSE(win.radarRunning());
+  EXPECT_EQ(win.radarSwept(), 0.0);
+  win.animations = true;
+  SendMessageW(win.hwnd(), WM_SETTINGCHANGE, SPI_SETCLIENTAREAANIMATION, 0);
+  win.paint();
+  EXPECT_TRUE(win.radarRunning());
 }
 
 // ------------------------------------------------------------------------------ layout
