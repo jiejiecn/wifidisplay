@@ -33,6 +33,23 @@
 3. 系统询问「本地网络」权限时点「允许」，否则搜不到也连不上显示端。
 4. 连接后到「系统设置 › 显示器」排列屏幕。关闭窗口后程序留在菜单栏中，要退出请选「退出」或按 ⌘Q。
 
+#### 更新后要重新授权「屏幕录制」
+
+macOS 按签名辨认已授权的程序。默认的临时签名（ad hoc）只能用程序内容的哈希（cdhash）辨认，每次重新构建都不一样，所以更新后原来的授权失效。自己构建时，先运行一次下面的脚本，再打包：
+
+```sh
+tools/create-signing-cert-macos.sh   # 在钥匙串里建自签名证书 “ED Host Local Signing”，已有则什么都不做
+tools/package-macos.sh
+```
+
+之后打出的包按证书辨认，更新后授权保留。从临时签名换到证书签名时还要最后授权一次。证书只在这台电脑的钥匙串里，不需要设为信任；换电脑构建或删掉它重建，也要重新授权一次。环境变量 `ED_CODESIGN_IDENTITY` 可指定别的签名身份，`-` 表示临时签名；直接用 CMake 构建时用同名缓存变量（默认 `-`）。
+
+如果「屏幕录制」列表里的开关已经打开，程序仍提示未授权，说明记录还是旧签名的。退出程序，执行下面的命令清掉旧记录，再打开程序重新授权：
+
+```sh
+tccutil reset ScreenCapture org.extendeddisplay.host
+```
+
 ## 从源码构建
 
 **Windows：** 在仓库根目录使用 PowerShell。需要 Visual Studio 2022 或 Build Tools（含 MSVC x64、Windows SDK、CMake 3.21+ 和 Ninja），以及已初始化的 vcpkg。将 `VCPKG_ROOT` 指向 vcpkg 目录。

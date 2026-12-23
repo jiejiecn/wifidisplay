@@ -45,9 +45,12 @@ add_custom_command(OUTPUT ${_icns}
 add_custom_target(ed-host-icon DEPENDS ${_icns})
 add_dependencies(ed-host ed-host-icon)
 
-# Ad-hoc signature over the whole bundle: the permissions macOS remembers are tied to it.
+# Signature over the whole bundle: the permissions macOS remembers are tied to it. An ad-hoc one ("-") is known
+# only by the hash of the code, so every new build has to be allowed again; a certificate's identity keeps the
+# permissions (tools/create-signing-cert-macos.sh).
+set(ED_CODESIGN_IDENTITY "-" CACHE STRING "codesign identity of ED Host.app; - is an ad-hoc signature")
 add_custom_command(TARGET ed-host POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${_bundle}/Contents/Resources"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_icns} "${_bundle}/Contents/Resources/AppIcon.icns"
-  COMMAND codesign --force --sign - --identifier org.extendeddisplay.host "${_bundle}"
+  COMMAND codesign --force --sign "${ED_CODESIGN_IDENTITY}" --identifier org.extendeddisplay.host "${_bundle}"
   VERBATIM)

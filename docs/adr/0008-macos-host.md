@@ -17,6 +17,7 @@
 
 - 最低 macOS 13.3（`std::format` 依赖的浮点 `to_chars` 自 13.3 起才在系统 libc++ 中），x86_64 与 arm64。不进 App Store（使用了私有 API），不启用沙盒。
 - 不改协议，现有的 Windows / Android 显示端无须更新。
+- **签名**（2026-12-23 补充）：默认临时签名。临时签名的身份就是可执行文件的指纹（cdhash），每次重新构建都会变，系统设置里「屏幕录制」的开关仍显示打开，但对新版本无效。常用的电脑上改用自签名证书「ED Host Local Signing」（`tools/create-signing-cert-macos.sh`），身份变为「标识符 + 证书」，更新后不变。证书只在本机钥匙串里，私钥不可导出，不加入系统信任；它不能代替公证，也不能让别的电脑信任本程序。
 - `docs/01-requirements.md` 的非目标「ARM 版 Windows」不变；Apple 芯片的 Mac 支持。
 
 ## 本机实测（macOS 15.7.9，Intel UHD 630，2026-12-23，临时程序）

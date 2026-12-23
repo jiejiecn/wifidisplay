@@ -5,7 +5,9 @@
 #
 #   tools/package-macos.sh [--no-build]        --no-build: take build/macos-release as it is
 #
-# Tools are found as by tools/macos.sh. The signature is ad hoc: the program is not notarised.
+# Tools are found as by tools/macos.sh. The program is not notarised. The packed copy is signed with
+# $ED_CODESIGN_IDENTITY ("-" = ad hoc); unset, with "ED Host Local Signing" if the login keychain holds exactly one
+# identity of that name (tools/create-signing-cert-macos.sh), else ad hoc.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -46,6 +48,22 @@ foreign=$(otool -L "$app/Contents/MacOS/ed-host" | tail -n +2 | awk '{ print $1 
     grep -v -e '^/usr/lib/' -e '^/System/Library/' || true)
 [ -z "$foreign" ] || fail "the program needs libraries that are not part of macOS: $foreign"
 
+identity=${ED_CODESIGN_IDENTITY:-}
+if [ -z "$identity" ]; then
+    # Not "find-identity -v": the certificate is not a trusted one. By SHA-1, which cannot be ambiguous.
+    keychain=$(security login-keychain | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')
+    found=$(security find-identity -p codesigning "$keychain" |
+        awk '/"ED Host Local Signing"/ { print $2 }' | sort -u)
+    case $(printf '%s' "$found" | grep -c .) in
+        0) identity=- ;;
+        1) identity=$found ;;
+        *)
+            echo "several identities \"ED Host Local Signing\": set ED_CODESIGN_IDENTITY to one's SHA-1" >&2
+            identity=-
+            ;;
+    esac
+fi
+
 name="ExtendedDisplay-$version-macos-$arch"
 dist="$repo/build/dist"
 out="$dist/$name"
@@ -53,6 +71,20 @@ zip="$out.zip"
 rm -rf "$out" "$zip"
 mkdir -p "$out/LICENSES"
 ditto "$app" "$out/ED Host.app"
+# The copy is signed here, whatever the build was signed with; build/ stays as it is.
+codesign --force --sign "$identity" --identifier org.extendeddisplay.host "$out/ED Host.app"
+requirement=$(codesign --display --requirements - "$out/ED Host.app" 2>/dev/null)
+if [ "$identity" = - ]; then
+    echo "signature: ad hoc (macOS asks for screen recording again after every new build)"
+else
+    echo "signature: certificate, identity $identity"
+    case $requirement in
+        *cdhash*) fail "the signature is still tied to the code's hash: $requirement" ;;
+        *"certificate leaf"*) ;;
+        *) fail "the signature is not tied to the certificate: $requirement" ;;
+    esac
+fi
+echo "$requirement"
 cp LICENSE "$out/LICENSE"
 # What the program contains; the Windows driver is not part of it.
 cp LICENSES/README.md LICENSES/GPL-3.0-only.txt LICENSES/BSD-2-Clause-or-CC0-monocypher.txt \
