@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-无线扩展显示器（Extended Display）：Host（Windows 10/11 x64）通过局域网把 Display（Windows 7~11 x64 / Android 11+）变成一块 Windows 扩展显示器。仅传视频，H.264，默认 1080p60 / 10 Mbps，单 Host 最多 2 台 Display，6 位码配对后永久信任，GPL-3.0-only，GitHub 私有 Monorepo。
+无线扩展显示器（Extended Display）：Host（Windows 10/11 x64 / macOS 13.3+）通过局域网把 Display（Windows 7~11 x64 / Android 11+）变成一块扩展显示器。仅传视频，H.264，默认 1080p60 / 10 Mbps，单 Host 最多 2 台 Display，6 位码配对后永久信任，GPL-3.0-only，GitHub 私有 Monorepo。
 
 ## 先读文档
 
@@ -31,6 +31,7 @@
 
 - 工具链：VS2022 BuildTools（MSVC x64）+ 自带 CMake/Ninja；vcpkg 位于 `%USERPROFILE%\vcpkg`（`VCPKG_ROOT`）。
 - Git Bash 下：`cmd //c "tools\msvc.cmd cmake --preset win-x64-debug"`，`cmd //c "tools\msvc.cmd cmake --build --preset win-x64-debug"`，`cmd //c "tools\msvc.cmd ctest --preset win-x64-debug"`。
+- macOS：`tools/macos.sh configure|build|test`（预设 `macos-debug`）；共用源码改动后运行 `tools/check-windows-syntax.sh`。见 `docs/06-macos-host-tasks.md`。
 - UI 截图验收：`<app>.exe --screenshot <out.png> --page <name>`（见 ADR-006）。
 
 ## 工程约定
@@ -39,7 +40,7 @@
 - 源文件带 SPDX 头：`// SPDX-License-Identifier: GPL-3.0-only`。
 - 第三方组件必须与 GPL 兼容，并登记在 `LICENSES/`。
 - 接口头文件先行评审再实现；每个 PR 必须带测试；CI 必须绿。
-- UI 视觉基准：`docs/mockups/style-c-fluent-light-v3.png`（紧凑版 896×560；全屏画面看 v2 的 04）；文案遵循 `docs/mockups/README.md` 术语简化对照。
+- UI 视觉基准：`docs/mockups/style-c-fluent-light-v3.png`（紧凑版 896×560；全屏画面看 v2 的 04）；macOS 电脑端用「02 星轨」，见 `docs/mockups/v4/macos-host.md`；文案遵循 `docs/mockups/README.md` 术语简化对照。
 - 协议以 `docs/03-protocol.md` 为准，改动协议先改文档并走 ADR（`docs/adr/`）。
 - 性能优先：默认 1080p60 H.264 10 Mbps，端到端中位延迟目标 < 80 ms（Win10/11），硬编硬解 CPU 占用 < 15%。
 - 调试 OSD 由 Display 本地叠加，不进入编码帧。

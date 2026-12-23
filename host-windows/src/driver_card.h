@@ -4,10 +4,14 @@
 #pragma once
 #include <string>
 
+#ifdef _WIN32
 #include "ed/host/driver_status.h"
+#endif
 #include "host_view_model.h"
 
 namespace ed::host {
+
+#ifdef _WIN32
 
 enum class Install { Idle, Running, Failed, Refused, NeedsRestart, Done };
 
@@ -78,5 +82,41 @@ inline DriverCardState driverCardFor(const DriverCardInput& in) {
   }
   return card;
 }
+
+#else
+
+// macOS has no component to install: the card asks for the screen recording permission instead
+// (docs/02-architecture.md section 3.4).
+enum class CaptureAccess {
+  Allowed,
+  Needed,
+  Restart,  // allowed in System Settings, which macOS only applies to a program started afterwards
+};
+
+struct PermissionCardInput {
+  CaptureAccess access = CaptureAccess::Allowed;
+  bool virtualDisplays = true;  // this macOS version can make virtual screens
+};
+
+inline DriverCardState driverCardFor(const PermissionCardInput& in) {
+  DriverCardState card;
+  if (in.access == CaptureAccess::Allowed && in.virtualDisplays) return card;
+  card.visible = true;
+  if (in.access == CaptureAccess::Needed) {
+    card.title = L"还差一步：允许录制屏幕";
+    card.text = L"允许后，才能把画面送到屏幕上";
+    card.button = L"打开系统设置";
+  } else if (in.access == CaptureAccess::Restart) {
+    card.title = L"已经允许，重新打开后生效";
+    card.text = L"重新打开本软件，才能把画面送到屏幕上";
+    card.button = L"重新打开";
+  } else {
+    card.title = L"这个系统版本不支持扩展屏";
+    card.text = L"连接的屏幕会显示主屏画面";
+  }
+  return card;
+}
+
+#endif
 
 }  // namespace ed::host
