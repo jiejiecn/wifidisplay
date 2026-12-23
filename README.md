@@ -2,8 +2,6 @@
 
 把同一局域网里的 Windows 电脑、Android 电视、盒子或投影仪用作 Windows 或 macOS 电脑的第二块屏幕。新屏幕会出现在系统的显示器设置中，可以调整位置并把窗口拖过去。Windows 需要先安装扩展屏组件（不安装也能连接，但只能镜像主屏）；macOS 不用安装组件，只需授予「屏幕录制」权限。
 
-正式版见 [GitHub Releases](https://github.com/jiejiecn/wifidisplay/releases)。Windows 下载 `win-x64.zip`，Mac 按芯片选择 `macos-arm64.zip` 或 `macos-x86_64.zip`，Android 11 及以上设备下载 `android.apk`；Android 6.0 小米电视实测使用的是单独的兼容测试包。完整文件名含版本号；`Source code` 是源码，不是安装包。
-
 ## 功能
 
 - 自动发现同一子网内的显示端，也可以手动填写 IPv4 地址。首次使用六位码配对，之后无需再次输入。
