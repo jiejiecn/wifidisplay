@@ -3,6 +3,21 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.0.21'
 }
 
+def desktop = rootProject.file('../CMakeLists.txt').getText('UTF-8')
+def numeric = desktop =~ /project\(ExtendedDisplay\s+VERSION\s+(\d+)\.(\d+)\.(\d+)\s/
+def suffix = desktop =~ /set\(ED_VERSION_SUFFIX "(-beta\.([1-9]\d?))?"\)/
+if (!numeric.find() || !suffix.find()) {
+    throw new GradleException('Invalid ExtendedDisplay version in CMakeLists.txt')
+}
+def major = numeric.group(1).toInteger()
+def minor = numeric.group(2).toInteger()
+def patch = numeric.group(3).toInteger()
+def revision = suffix.group(2)?.toInteger() ?: 99
+if (major > 2099 || minor > 99 || patch > 99 || (suffix.group(2) && revision > 98)) {
+    throw new GradleException('Version exceeds Android versionCode limits')
+}
+def appVersion = "${major}.${minor}.${patch}" + (suffix.group(1) ?: '')
+
 android {
     namespace 'org.extendeddisplay.receiver'
     compileSdk 35
@@ -12,11 +27,12 @@ android {
         applicationId 'org.extendeddisplay.receiver'
         minSdk 30
         targetSdk 35
-        versionCode 205
-        versionName '0.2.5'
+        versionCode = ((major * 100 + minor) * 100 + patch) * 100 + revision
+        versionName appVersion
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
-        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', "-DED_VERSION=${appVersion}" } }
     }
+    buildFeatures { buildConfig true }
     externalNativeBuild {
         cmake {
             path 'src/main/cpp/CMakeLists.txt'

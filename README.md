@@ -2,6 +2,8 @@
 
 把同一局域网里的 Windows 电脑、Android 电视、盒子或投影仪用作 Windows 或 macOS 电脑的第二块屏幕。新屏幕会出现在系统的显示器设置中，可以调整位置并把窗口拖过去。Windows 需要先安装扩展屏组件（不安装也能连接，但只能镜像主屏）；macOS 不用安装组件，只需授予「屏幕录制」权限。
 
+正式版见 [GitHub Releases](https://github.com/jiejiecn/wifidisplay/releases)。Windows 下载 `win-x64.zip`，Mac 按芯片选择 `macos-arm64.zip` 或 `macos-x86_64.zip`，Android 下载 `android.apk`。完整文件名含版本号；`Source code` 是源码，不是安装包。
+
 ## 功能
 
 - 自动发现同一子网内的显示端，也可以手动填写 IPv4 地址。首次使用六位码配对，之后无需再次输入。
@@ -82,6 +84,45 @@ Set-Location display-android
 ```
 
 APK 位于 `display-android/app/build/outputs/apk/debug/app-debug.apk`。安装和部署见 [Android 构建说明](display-android/README.md#构建和部署仅开发者需要)。
+
+## 自动构建和发布
+
+分支推送、PR 和单平台手动运行分别构建并测试 Windows、macOS（Apple 芯片和 Intel）、Android。可在 Actions 的对应运行记录中下载构建产物。手动运行 `release` 可一次试构建全部平台，不签名、不发布；只有推送版本标签才会使用 Android 证书并创建 Release 草稿。
+
+### 一次性配置
+
+1. 将工作流连同项目代码推送到 GitHub 默认分支，启用 Actions，允许发布任务使用 `contents: write`。建议用仓库规则限制 `v*` 标签的创建、修改和删除，只允许可信维护者发布。
+2. 在 Settings → Secrets and variables → Actions 中添加四个 Repository secrets。证书放在仓库外并备份；若已有正式版，使用原签名。不要提交证书、密码或 Base64 文本。
+
+| Secret | 值 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 密钥库文件的单行 Base64，不含引号和前缀 |
+| `ANDROID_KEYSTORE_PASSWORD` | 密钥库密码 |
+| `ANDROID_KEY_ALIAS` | 签名密钥别名 |
+| `ANDROID_KEY_PASSWORD` | 签名密钥密码，若与库密码相同也需配置 |
+
+Windows 可用 PowerShell 将 Base64 直接复制到剪贴板，粘贴到对应 Secret 后清空剪贴板。Base64 不是加密，请勿分享或保存到日志。
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('D:\Certificates\extended_display\android-release.jks')) | Set-Clipboard
+```
+
+### 试跑与发布
+
+- **不需要证书**：Actions → `release` → Run workflow，检查三个 ZIP 和未签名的 `app-release-unsigned.apk`。未签名包不能直接安装；需要真机调试时运行 `android` 工作流下载 Debug APK。普通推送和 PR 不会读取正式签名。
+- **预览当前版本说明**：在项目根目录运行 `pwsh ./tools/release.ps1 -Version 0.2.9 -Check`，版本号替换为当前版本。此模式只验证版本和生成说明，不写文件或访问远端。
+- **发布新版本**：先在 `main` 提交功能改动，再在 [CHANGELOG.md](CHANGELOG.md) 增加唯一的 `## [0.3.0]` 段落及更新内容。除了更新日志，工作区和暂存区必须干净。用 PowerShell 7 执行：
+
+```powershell
+pwsh ./tools/release.ps1 -Version 0.3.0 -WhatIf
+pwsh ./tools/release.ps1 -Version 0.3.0
+```
+
+确认后脚本同步版本，按需提交版本文件与更新日志，创建 `v0.3.0` 标签，将 `main` 和标签原子推送到 `origin`。如果推送被拒绝，本地提交和标签仍保留，先检查 `git status` 和 `git tag`，不要强推或重复打标签。若 `main` 要求 PR，改用 `pwsh ./tools/set-version.ps1 -Version 0.3.0` 更新版本，经 PR 合并后在对应提交上创建并推送标签。
+
+测试版使用 `0.3.0-beta.1` 等完整版本号，更新日志标题也要包含后缀。`CMakeLists.txt` 提供主版本和后缀；Windows 清单及 macOS 系统版本使用纯数字，发布文件名带后缀。Android 的 `versionCode` 按主、次、补丁、修订号依次以 100 为基数拼接：主版本 0–2099，次版本、补丁 0–99，Beta 为 1–98，正式版为 99。不能从正式版退回同一版本的 Beta。
+
+推送标签后，工作流校验版本、更新日志，等待各平台构建和测试通过，再独立签名并验证 APK。签名缺失或验证失败时不发布。成功后到 Releases 检查草稿里的四个下载包和 `SHA256SUMS.txt`；Beta 草稿标记为预发布。macOS 包为临时签名，CI 不验证屏幕录制、虚拟屏或实际投屏；请真机验收后手动点击 Publish release。
 
 ## 项目目录
 

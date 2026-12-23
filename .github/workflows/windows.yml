@@ -3,7 +3,13 @@ name: windows
 
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -12,7 +18,9 @@ jobs:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-bincache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Read vcpkg baseline
         id: baseline
@@ -30,7 +38,7 @@ jobs:
         run: '"%VCPKG_ROOT%\bootstrap-vcpkg.bat" -disableMetrics'
 
       - name: Cache vcpkg binary cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: vcpkg-${{ runner.os }}-${{ steps.baseline.outputs.sha }}-${{ hashFiles('vcpkg.json', 'CMakePresets.json') }}
@@ -53,3 +61,12 @@ jobs:
 
       - name: Test
         run: ctest --preset win-x64-release
+
+      - name: Package
+        run: ./tools/package.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ExtendedDisplay-win-x64
+          path: build/dist/*.zip
+          if-no-files-found: error

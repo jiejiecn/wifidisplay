@@ -12,6 +12,7 @@ add_library(projector SHARED
     ${COMMON}/proto/media_packet.cpp ${COMMON}/proto/reassembler.cpp
     ${COMMON}/stats/clock_sync.cpp ${COMMON}/stats/jitter.cpp ${COMMON}/stats/meters.cpp)
 target_compile_features(projector PRIVATE cxx_std_20)
+target_compile_definitions(projector PRIVATE ED_VERSION="${ED_VERSION}")
 target_compile_options(projector PRIVATE $<$<CONFIG:Debug>:-O2>)
 target_include_directories(projector PRIVATE ${ROOT}/common/include ${MONO})
 target_link_options(projector PRIVATE -Wl,-z,max-page-size=16384)

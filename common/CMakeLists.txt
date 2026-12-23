@@ -36,4 +36,4 @@ target_include_directories(ed_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 ed_apply_defaults(ed_common WIN7)
 target_link_libraries(ed_common PUBLIC nlohmann_json::nlohmann_json PRIVATE ed_monocypher)
 # The one place of the version is project() in the top CMakeLists.txt.
-target_compile_definitions(ed_common PUBLIC ED_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(ed_common PUBLIC ED_VERSION="${PROJECT_VERSION}${ED_VERSION_SUFFIX}")

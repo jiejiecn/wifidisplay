@@ -5,6 +5,7 @@ project(ExtendedDisplay
   VERSION 0.2.9
   DESCRIPTION "Wireless extended display: Host (Win10/11, macOS 13+) + Display (Win7~11 / Android 11+)"
   LANGUAGES CXX)
+set(ED_VERSION_SUFFIX "")
 enable_language(C)  # third_party/monocypher
 
 if(NOT WIN32 AND NOT APPLE)

@@ -407,7 +407,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_extendeddisplay_receiver_Receiver
     Key32 secret{};
     env->GetByteArrayRegion(seed, 0, 32, reinterpret_cast<jbyte*>(secret.data()));
     Callbacks callbacks(env, app);
-    Receiver receiver{callbacks, {text(id), text(name), "0.2.5", crypto::Identity(secret)}};
+    Receiver receiver{callbacks, {text(id), text(name), ED_VERSION, crypto::Identity(secret)}};
     crypto::wipe(secret);
     if (trusted) {
         receiver.owner.emplace();

@@ -150,7 +150,7 @@ internal class Receiver(context: Context, private val surface: Surface, private 
             this.port = port
             setAttribute("id", prefs.getString("uuid", null))
             setAttribute("name", name)
-            setAttribute("ver", "0.2.5")
+            setAttribute("ver", BuildConfig.VERSION_NAME)
             setAttribute("proto", "2")
             setAttribute("state", phase)
             setAttribute("auto", "1")
