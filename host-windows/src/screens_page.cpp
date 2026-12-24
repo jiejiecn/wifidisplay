@@ -7,6 +7,7 @@
 
 #include "ed/ui/window.h"
 #include "host_pages.h"
+#include "screen_order.h"
 
 namespace ed::host {
 
@@ -18,7 +19,22 @@ using cosmos::wrapped;
 
 namespace {
 
-constexpr float kBleed = 9.0f;  // the list is this much wider than the column: room for its scroll indicator
+constexpr float kOut = 14.0f;   // the fill of a ready row reaches this far beyond the column, on both sides
+constexpr float kGap = 4.0f;    // and keeps this much free above and below
+constexpr float kShine = 15.0f;  // room for its outer glow beyond that; the scroll indicator is in it on the right
+// How far the list is wider than the column, on each side.
+constexpr float kSide = kOut + kShine;
+
+// The CSS box-shadow 0 0 `blur` of a rounded box: outside of it only, so that a translucent fill stays as it is.
+void glow(Canvas& c, const Rect& box, float radius, float blur, Color color) {
+  constexpr int kSteps = 6;
+  const float w = blur * 0.5f / kSteps;
+  for (int i = 0; i < kSteps; ++i) {
+    const float out = w * static_cast<float>(i + 1);
+    const float fade = 1.0f - static_cast<float>(i) / kSteps;
+    c.strokeRRect(box.inset(-out), radius + out, color.scaledAlpha(0.5f * fade), w);
+  }
+}
 
 // ------------------------------------------------------------------------------ one screen
 // Icon, name and state; 设置 and the connect button on the right; below, why the last connection ended.
@@ -49,8 +65,35 @@ class ScreenRow : public Widget {
   }
 
   int screenId() const { return id_; }
-  bool divider = false;  // a line above: every row but the first
+  bool divider = false;  // room for a line above: every row but the first
+  bool ruled = false;    // and it is drawn: not beside the fill of a ready row
   bool compact = false;  // less room above and below
+  // Moving to a new place (ScreenList): where it belongs, how far from there it started, and where it was.
+  float home = 0, offset = 0;
+  std::optional<float> from;
+
+  bool lit() const { return lit_; }
+  bool pinging() const { return ping_ >= 0; }
+  Rect pingArea() const { return status_->ringArea(); }
+  void startPing() {
+    ping_ = 0;
+    showPing();
+  }
+  void stopPing() {
+    ping_ = -1;
+    showPing();
+  }
+  void advancePing(double seconds) {
+    if (!pinging()) return;
+    ping_ += seconds;
+    if (!pingAt(ping_)) ping_ = -1;
+    showPing();
+  }
+  // Puts the row that far of the way (0..1) from where it was to where it belongs.
+  void slide(float progress) {
+    bounds.y = home + offset * (1.0f - progress);
+    layoutAll();
+  }
 
   void show(const ScreenInfo& s) {
     const bool connected = s.state == ScreenState::Connected;
@@ -60,7 +103,11 @@ class ScreenRow : public Widget {
     name_->text = s.name;
     status_->on = connected;
     status_->busy = !connected && !idle;
-    if (connected) {
+    lit_ = canConnect(s);
+    status_->hollow = lit_;
+    if (lit_) {
+      status_->text = s.error.empty() ? L"在线，可以直接连接" : L"在线";
+    } else if (connected) {
       status_->text = L"已连接";
     } else if (!idle) {
       status_->text = again ? L"正在重新连接" : L"正在连接…";
@@ -78,7 +125,7 @@ class ScreenRow : public Widget {
     say_->style.color = s.error.empty() ? theme::muted : theme::danger;
     say_->setVisible(!say_->text.empty());
     action_->text = connected || again ? L"断开连接" : !idle ? L"取消" : s.needsPairing ? L"配对" : L"连接";
-    action_->kind = idle ? ButtonKind::Primary : ButtonKind::Default;
+    action_->kind = idle && (lit_ || s.needsPairing) ? ButtonKind::Primary : ButtonKind::Default;
   }
 
   float preferredHeight(float width) const {
@@ -101,19 +148,28 @@ class ScreenRow : public Widget {
   }
 
   void paintSelf(Canvas& c) override {
-    if (divider) c.fillRect(Rect{bounds.x, bounds.y, bounds.w, 1}, theme::border);
+    if (ruled) c.fillRect(Rect{bounds.x, bounds.y, bounds.w, 1}, theme::border);
     const float top = bounds.y + (divider ? 1.0f : 0.0f) - (compact ? 6.0f : 0.0f);
-    drawIcon(c, icon_, {bounds.x, top + 23}, 26, Color::rgb(0xbdcadf), 1.6f);
+    drawIcon(c, icon_, {bounds.x, top + 23}, 26, lit_ ? cosmos::lit : Color::rgb(0xbdcadf), 1.6f);
+    if (action_->kind == ButtonKind::Primary)
+      glow(c, action_->bounds, theme::buttonRadius, 18, Color::rgb(0x7cffe3, 0.2f));
   }
 
  private:
   static constexpr float kIndent = 36.0f;
   float head() const { return compact ? 49.0f : 55.0f; }  // down to the end of the status line
   float sayGap() const { return compact ? 6.0f : 10.0f; }
+  void showPing() {
+    const std::optional<Ping> p = pinging() ? pingAt(ping_) : std::nullopt;
+    status_->ringScale = p ? p->scale : 1.0f;
+    status_->ringOpacity = p ? p->opacity : 0.0f;
+  }
 
   HostServices& svc_;
   int id_;
   Icon icon_ = Icon::Tv;
+  bool lit_ = false;  // online, can be connected to
+  double ping_ = -1;  // seconds since it became ready, while the ring spreads
   Label *name_, *say_;
   cosmos::StatusLine* status_;
   Button *gear_, *action_;
@@ -184,7 +240,17 @@ class ScreenList : public Page {
   }
 
   void refresh() {
-    const auto list = svc_.vm->screens();
+    const auto saved = svc_.vm->screens();
+    const std::vector<int> before = shownIds();
+    const auto sorted = screenOrder(saved);
+    const auto ids = pointerOnRows() ? keptOrder(before, saved) : sorted;
+    held_ = ids != sorted;
+    const bool animate = svc_.canAnimate && svc_.canAnimate();
+    if (animate && reordered(before, ids)) {
+      for (ScreenRow* r : order_) r->from = r->bounds.y;
+      slide_ = 0;
+    }
+    const auto list = inOrder(saved, ids);
     order_.clear();
     for (const auto& s : list) {
       // Rows of removed screens are only hidden: one of them may be handling the click that removed it.
@@ -192,10 +258,26 @@ class ScreenList : public Page {
       if (!row) row = add<ScreenRow>(svc_, s.id);
       order_.push_back(row);
     }
-    for (auto& [id, row] : rows_) row->setVisible(std::find(order_.begin(), order_.end(), row) != order_.end());
+    for (auto& [id, row] : rows_) {
+      const bool shown = std::find(order_.begin(), order_.end(), row) != order_.end();
+      row->setVisible(shown);
+      if (!shown) {
+        row->offset = 0;
+        row->from.reset();
+        row->stopPing();
+      }
+    }
     for (std::size_t i = 0; i < list.size(); ++i) {
-      order_[i]->divider = i != 0;
-      order_[i]->show(list[i]);
+      ScreenRow& row = *order_[i];
+      const bool was = row.lit();
+      const bool known = std::find(before.begin(), before.end(), list[i].id) != before.end();
+      row.show(list[i]);
+      row.divider = i != 0;
+      row.ruled = i != 0 && !row.lit() && !order_[i - 1]->lit();
+      if (!row.lit() || !animate)
+        row.stopPing();
+      else if (known && !was)
+        row.startPing();
     }
     const bool empty = list.empty();
     title_->text = empty ? L"还没有连接过屏幕" : L"我的屏幕";
@@ -209,9 +291,59 @@ class ScreenList : public Page {
     add_->outline = empty ? 0.0f : 1.0f;
   }
 
+  // Sorts anew once the pointer is off the rows.
+  void pointerMoved() {
+    if (!held_ || pointerOnRows()) return;  // every move of the mouse comes here
+    refresh();
+    layoutAll();
+    invalidate();
+  }
+
+  bool moving() const {
+    return slide_ >= 0 || std::any_of(order_.begin(), order_.end(), [](const ScreenRow* r) { return r->pinging(); });
+  }
+  void advance(double seconds) {
+    for (ScreenRow* r : order_) r->advancePing(seconds);
+    if (slide_ < 0) return;
+    slide_ += seconds;
+    for (ScreenRow* r : order_) r->slide(slideProgress(slide_));
+    if (slide_ >= kSlideSeconds) endSlide();
+  }
+  void settle() {
+    for (ScreenRow* r : order_) {
+      r->stopPing();
+      if (slide_ >= 0) r->slide(1.0f);
+    }
+    endSlide();
+  }
+  std::vector<Rect> movingAreas() const {
+    if (slide_ >= 0) return {bounds};
+    std::vector<Rect> areas;
+    for (const ScreenRow* r : order_)
+      if (r->pinging()) areas.push_back(r->pingArea());
+    return areas;
+  }
+
+  void layout() override {
+    Page::layout();
+    for (ScreenRow* r : order_) r->from.reset();
+  }
+
+  // The fills of the ready rows lie under all rows, so that a row sliding past is not hidden by one.
+  void paintSelf(Canvas& c) override {
+    for (const ScreenRow* r : order_) {
+      if (!r->lit()) continue;
+      const Rect box = r->bounds.inset(-kOut, 0, -kOut, 0);
+      glow(c, box, 18, 26, cosmos::lit.withAlpha(0.08f));
+      c.fillRRectGradient(box, 18, cosmos::lit.withAlpha(0.14f), cosmos::lit.withAlpha(0.05f), 90);
+      c.strokeRRect(box, 18, cosmos::lit.withAlpha(0.35f));
+    }
+  }
+
  protected:
   float doLayout(const Rect& area, float scrollY) override {
-    const float w = area.w - kBleed;
+    const float x = area.x + kSide;
+    const float w = area.w - 2 * kSide;
     const bool empty = order_.empty();
     float addHeight = add_->preferredHeight();
     for (ScreenRow* r : order_) r->compact = false;
@@ -229,7 +361,10 @@ class ScreenList : public Page {
         gaps += 14;
       }
       if (!empty) gaps += 10;
-      for (ScreenRow* r : order_) fixed += r->preferredHeight(w);
+      for (ScreenRow* r : order_) {
+        fixed += r->preferredHeight(w);
+        if (r->lit()) gaps += 2 * kGap;
+      }
     };
     measure();
     if (fixed + gaps > area.h && !empty) {
@@ -248,7 +383,7 @@ class ScreenList : public Page {
 
     const auto place = [&](Widget* widget, float margin, float height, float width) {
       y += std::floor(margin * k);
-      widget->bounds = {area.x, y, width, height};
+      widget->bounds = {x, y, width, height};
       y += height;
     };
     place(title_, 0, textHeight(title_->text, title_->style, w), w);
@@ -256,20 +391,49 @@ class ScreenList : public Page {
     if (driver_->visible()) place(driver_, 14, driver_->preferredHeight(w), w);
     float margin = 10;
     for (ScreenRow* r : order_) {
-      place(r, margin, r->preferredHeight(w), w);
-      margin = 0;
+      const float gap = r->lit() ? kGap : 0.0f;
+      place(r, margin + gap, r->preferredHeight(w), w);
+      margin = gap;
+      r->home = r->bounds.y;
+      if (r->from) r->offset = *r->from - r->home;
+      if (slide_ >= 0) r->bounds.y += r->offset * (1.0f - slideProgress(slide_));
     }
-    place(add_, empty ? 26.0f : 12.0f, addHeight, empty ? add_->preferredWidth() : w);
+    place(add_, (empty ? 26.0f : 12.0f) + (empty ? 0.0f : margin), addHeight, empty ? add_->preferredWidth() : w);
     return total <= area.h ? area.h : y - start;
   }
 
  private:
+  std::vector<int> shownIds() const {
+    std::vector<int> ids;
+    for (const ScreenRow* r : order_) ids.push_back(r->screenId());
+    return ids;
+  }
+  // Over the part of the list that the rows take, fills included.
+  bool pointerOnRows() const {
+    if (order_.empty() || !svc_.pointer) return false;
+    const std::optional<Point> at = svc_.pointer();
+    if (!at || !bounds.contains(*at)) return false;
+    float top = order_.front()->bounds.y, bottom = order_.front()->bounds.bottom();
+    for (const ScreenRow* r : order_) {
+      top = std::min(top, r->bounds.y);
+      bottom = std::max(bottom, r->bounds.bottom());
+    }
+    const Rect& r = order_.front()->bounds;
+    return Rect{r.x - kOut, top, r.w + 2 * kOut, bottom - top}.contains(*at);
+  }
+  void endSlide() {
+    slide_ = -1;
+    for (ScreenRow* r : order_) r->offset = 0;
+  }
+
   HostServices& svc_;
   Label *title_, *lead_;
   DriverCard* driver_;
   Button* add_;
   std::map<int, ScreenRow*> rows_;  // by screen id
-  std::vector<ScreenRow*> order_;   // the visible ones
+  std::vector<ScreenRow*> order_;   // the visible ones, as shown
+  bool held_ = false;               // not sorted: the pointer was on the rows
+  double slide_ = -1;               // seconds since rows changed places, while they slide
 };
 
 // ------------------------------------------------------------------------------ the page
@@ -293,13 +457,25 @@ class ScreensPage : public HostPage {
   }
 
   void refresh() override {
-    int connected = 0;
-    for (const auto& s : svc_.vm->screens()) connected += s.state == ScreenState::Connected ? 1 : 0;
+    int connected = 0, ready = 0;
+    for (const auto& s : svc_.vm->screens()) {
+      connected += s.state == ScreenState::Connected ? 1 : 0;
+      ready += canConnect(s) ? 1 : 0;
+    }
     head_->name->text = svc_.vm->computerName();
     head_->status->on = connected > 0;
-    head_->status->text = connected > 0 ? std::to_wstring(connected) + L" 台屏幕已连接" : L"没有连接屏幕";
+    head_->status->hollow = connected == 0 && ready > 0;
+    head_->status->text = connected > 0  ? std::to_wstring(connected) + L" 台屏幕已连接"
+                          : ready > 0    ? std::to_wstring(ready) + L" 台屏幕在线，可以连接"
+                                         : L"没有连接屏幕";
     list_->refresh();
   }
+
+  void pointerMoved() override { list_->pointerMoved(); }
+  bool moving() const override { return list_->moving(); }
+  void advance(double seconds) override { list_->advance(seconds); }
+  void settle() override { list_->settle(); }
+  std::vector<Rect> movingAreas() const override { return list_->movingAreas(); }
 
  protected:
   float doLayout(const Rect& area, float) override {
@@ -307,7 +483,8 @@ class ScreensPage : public HostPage {
     const bool low = cosmos::lowView(area);
     head_->bounds = {column.x, area.y + (low ? 5.0f : 11.0f), column.w, 40};
     const float top = area.y + (low ? 49.0f : 59.0f);
-    list_->bounds = {column.x, top, column.w + kBleed, area.bottom() - (low ? 6.0f : 15.0f) - top};
+    list_->bounds = {column.x - kSide, top, column.w + 2 * kSide,
+                     area.bottom() - (low ? 6.0f : 15.0f) - top};
     // Under the illustration, wherever that is.
     if (const Window* w = window()) {
       const auto at = cosmos::artPlace(w->logicalSize(), 231, 467);

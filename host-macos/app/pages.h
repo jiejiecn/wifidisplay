@@ -31,7 +31,16 @@ struct HostServices {
 - (void)addBackButton;
 @end
 
+// Rows of ready screens come first and slide there; the ring of one that became ready spreads three times
+// (docs/02-architecture.md section 3.3, 在线屏幕提示). The three blocks say what that depends on; tests replace them.
 @interface EDScreensPage : EDPage
+@property(nonatomic, copy) BOOL (^onScreen)(void);      // the window can be seen
+@property(nonatomic, copy) BOOL (^animationsOn)(void);  // 减弱动态效果 is off
+// Where the pointer is, in the page's coordinates; nil when it is not over the window.
+@property(nonatomic, copy) NSValue* (^pointer)(void);
+@property(nonatomic, readonly) BOOL motionRunning;  // the timer of the animations
+- (void)pointerMoved;            // the pointer, or the window's visibility, may have changed
+- (void)advance:(double)seconds;  // moves what moves; the timer calls it
 @end
 
 @interface EDArrangePage : EDPage

@@ -33,7 +33,11 @@ struct ScreenInfo {
   std::wstring note;            // the same line, not as an error
   bool needsPairing = false;    // the button reads 配对 and asks for the code
   bool removable = false;       // its dialog offers 删除这台屏幕
+  bool ready = false;           // online and can be connected to (在线屏幕提示); a hint only
 };
+
+// Whether the screen is shown as ready: the views do not work this out themselves.
+inline bool canConnect(const ScreenInfo& s) { return s.ready && s.state == ScreenState::Disconnected; }
 
 // True when the settings a screen's dialog can change differ (应用更改 is shown then).
 inline bool settingsDiffer(const ScreenInfo& a, const ScreenInfo& b) {

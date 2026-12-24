@@ -61,6 +61,23 @@ using namespace ed::mac;
   _lit = lit;
   self.needsDisplay = YES;
 }
+- (void)setHollow:(BOOL)hollow {
+  _hollow = hollow;
+  self.needsDisplay = YES;
+}
+// 7 points and 8 to the word in the list, 8 and 9 under a single name.
+- (BOOL)small {
+  return self.fontSize > 0 && self.fontSize < 15;
+}
+- (CGFloat)dot {
+  return [self small] ? 7 : 8;
+}
+- (NSPoint)dotCentre {
+  return NSMakePoint(5 + [self dot] / 2, NSMidY(self.bounds));
+}
+- (CGFloat)ringDiameter {
+  return [self dot] + 2;
+}
 - (void)drawRect:(NSRect)dirty {
   const CGFloat y = NSMidY(self.bounds);
   [NSGraphicsContext saveGraphicsState];
@@ -70,13 +87,19 @@ using namespace ed::mac;
     glow.shadowBlurRadius = 10;
     [glow set];
   }
-  // 7 points and 8 to the word in the list, 8 and 9 under a single name.
-  const bool small = self.fontSize > 0 && self.fontSize < 15;
-  const CGFloat dot = small ? 7 : 8, x = 5 + dot + (small ? 8 : 9);
-  fillCircle(NSMakePoint(5 + dot / 2, y), dot / 2, self.lit ? theme::lit() : theme::idle());
+  const CGFloat dot = [self dot], x = 5 + dot + ([self small] ? 8 : 9);
+  if (self.hollow) {
+    const CGFloat line = [self small] ? 1.8 : 2, r = (self.ringDiameter - line) / 2;
+    NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(5 + dot / 2 - r, y - r, 2 * r, 2 * r)];
+    ring.lineWidth = line;
+    [theme::lit() setStroke];
+    [ring stroke];
+  } else {
+    fillCircle(NSMakePoint(5 + dot / 2, y), dot / 2, self.lit ? theme::lit() : theme::idle());
+  }
   [NSGraphicsContext restoreGraphicsState];
   drawLine(self.text, NSMakeRect(x, 0, self.bounds.size.width - x, self.bounds.size.height),
-           uiFont(self.fontSize ?: 15), self.lit ? theme::lit() : theme::hint());
+           uiFont(self.fontSize ?: 15), self.lit || self.hollow ? theme::lit() : theme::hint());
 }
 - (BOOL)isAccessibilityElement {
   return YES;
@@ -86,6 +109,43 @@ using namespace ed::mac;
 }
 - (id)accessibilityValue {
   return self.text;
+}
+@end
+
+@implementation EDPing {
+  CGFloat _diameter;
+}
+- (BOOL)isFlipped {
+  return YES;
+}
+- (NSView*)hitTest:(NSPoint)point {
+  return nil;
+}
+- (BOOL)isAccessibilityElement {
+  return NO;
+}
+- (void)placeAt:(NSPoint)centre diameter:(CGFloat)diameter {
+  _diameter = diameter;
+  self.frame = NSMakeRect(centre.x - 14, centre.y - 14, 28, 28);  // the ring at its widest, 2.4 times
+  self.needsDisplay = YES;
+}
+- (void)setScale:(CGFloat)scale {
+  _scale = scale;
+  self.needsDisplay = YES;
+}
+- (void)setOpacity:(CGFloat)opacity {
+  _opacity = opacity;
+  self.needsDisplay = YES;
+}
+- (void)drawRect:(NSRect)dirty {
+  if (self.opacity <= 0) return;
+  // A 1 point line at the size of the dot, scaled with it.
+  const CGFloat r = (_diameter - 1) / 2 * self.scale;
+  NSBezierPath* ring = [NSBezierPath
+      bezierPathWithOvalInRect:NSMakeRect(NSMidX(self.bounds) - r, NSMidY(self.bounds) - r, 2 * r, 2 * r)];
+  ring.lineWidth = self.scale;
+  [[theme::lit() colorWithAlphaComponent:self.opacity] setStroke];
+  [ring stroke];
 }
 @end
 
@@ -541,11 +601,12 @@ constexpr CGFloat kKnob = 8, kCaptionGap = 10;
   self.scrollerStyle = NSScrollerStyleOverlay;
   self.verticalScrollElasticity = NSScrollElasticityNone;
   _canvas = [[EDView alloc] initWithFrame:NSZeroRect];
+  _side = 4;
   self.documentView = _canvas;
   return self;
 }
 - (void)place:(NSRect)visible contentHeight:(CGFloat)height {
-  self.frame = NSInsetRect(visible, -4, -4);
-  _canvas.frame = NSMakeRect(0, 0, visible.size.width + 8, height + 8);
+  self.frame = NSInsetRect(visible, -self.side, -4);
+  _canvas.frame = NSMakeRect(0, 0, visible.size.width + 2 * self.side, height + 8);
 }
 @end

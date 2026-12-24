@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>无线扩展屏 · 电脑端 · 在线屏幕提示（提案）</title>
+<!-- 提案：主界面标出已配对且在线的屏幕。以 style-cosmos-v7-host.html 为底，新增样式见「在线」一段；#online、#mixed、#offline、#states 只显示一屏 -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:transparent;font-family:'Segoe UI','Microsoft YaHei UI',sans-serif}
+#all{display:grid;grid-template-columns:896px 896px;gap:56px 32px;padding:32px;background:#e9edf2;width:1888px}
+#all figure{margin:0}#all figcaption{font-size:15px;font-weight:700;margin-bottom:10px;color:#22252c}
+.app{--ink:#f5f9ff;--sub:#a1acc3;--hint:#aab6d1;--dim:#728097;--lit:#54f4d4;--accent:#7cffe3;--onaccent:#06271f;--warn:#ffc091;--danger:#ff9c94;
+ --line:#ffffff26;--soft:#ffffff0b;--glass:#0c1729;
+ position:relative;width:896px;height:560px;overflow:hidden;color:var(--ink);font-size:13px;line-height:1.4;user-select:none;
+ background:radial-gradient(ellipse 47% 74% at 24% 47%,#142a48,transparent),linear-gradient(126deg,#080f1e,#0c1121 66%,#0d1322)}
+.app svg{flex:none;display:block}.frame{position:absolute;inset:0;border:1px solid #ffffff1f;pointer-events:none;z-index:9}
+.bar{position:absolute;left:0;right:0;top:0;height:56px;z-index:2}.bar img{position:absolute;left:24px;top:16px;width:24px;height:24px}
+.bar b{position:absolute;left:58px;top:0;line-height:56px;font-size:15px}
+.cap{position:absolute;top:1px;width:46px;height:40px;display:grid;place-items:center;color:#c3cbd9}
+.art{position:absolute;left:-11px;top:39px;width:484px;height:500px}
+.col{position:absolute;left:495px;width:355px}
+.head{top:68px;height:40px}.head svg{position:absolute;left:0;top:8px;color:var(--lit)}
+.head .nm{position:absolute;left:36px;top:0;font-size:16px;font-weight:700;line-height:22px;color:var(--ink)}
+.head .st{position:absolute;left:36px;top:23px;font-size:12px;line-height:16px;color:var(--hint);padding-left:14px}
+.head .st:before{content:'';position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.head .on{color:var(--lit)}.head .on:before{background:var(--lit);box-shadow:0 0 10px #54f4d477}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:17px;height:34px;padding:0 16px;font-size:13px;background:var(--soft);border:1px solid var(--line);color:var(--ink);white-space:nowrap}
+.btn.go{background:var(--accent);border:0;color:var(--onaccent);font-weight:700}.btn.bad{color:var(--danger);border-color:#ff9c9459}
+.btn svg{color:inherit;position:static!important}.head .btn{position:absolute;right:0;top:3px}
+.shade{position:absolute;inset:0;background:#05102299;z-index:3}
+.dlg{position:absolute;left:218px;top:56px;width:460px;height:448px;border-radius:22px;background:#0f1a2d;border:1px solid #ffffff36;box-shadow:0 20px 60px #02071980;overflow:hidden}
+.dlg h3{position:absolute;left:20px;top:0;margin:0;line-height:48px;font-size:16px}.dlg>svg{position:absolute;right:18px;top:17px;color:#c3cbd9}
+.dlg h4{position:absolute;left:20px;margin:0;font-size:11.5px;line-height:16px;color:var(--lit)}
+.r{position:absolute;left:20px;right:20px;height:37px;border-top:1px solid #b6ceff20}.r.f{border:0}.r>svg{position:absolute;left:0;top:10px;color:var(--hint)}
+.r span{position:absolute;left:26px;top:3px;font-size:12.5px;line-height:17px}.r i{position:absolute;left:26px;top:19px;font:11px/15px 'Segoe UI','Microsoft YaHei UI';color:#8793ab}.r span.one{top:10px}
+.tg{position:absolute;right:0;top:8px;width:36px;height:20px;border-radius:10px;background:var(--accent)}.tg:after{content:'';position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--onaccent)}
+.tg.off{background:#ffffff1f;border:1px solid #ffffff33}.tg.off:after{right:auto;left:2px;top:2px;background:#aab6d1}
+.dd{position:absolute;right:0;top:4px;height:28px;border-radius:9px;background:#ffffff0f;border:1px solid var(--line);font-size:12px;line-height:26px;padding:0 28px 0 10px}.dd svg{position:absolute;right:8px;top:7px;color:var(--hint)}
+.ft{position:absolute;left:0;right:0;bottom:0;height:52px;background:#ffffff08;border-top:1px solid #b6ceff20;color:#8793ab;font-size:11.5px;line-height:52px;padding-left:20px}.ft .btn{position:absolute;right:20px;top:9px;height:32px;padding:0 20px}
+.col.mid,.solo{position:absolute;left:495px;width:355px;display:flex;flex-direction:column;justify-content:center}
+.mid{top:116px;height:428px}.solo{top:64px;height:484px}
+h2{margin:0;font-size:28px;line-height:38px;font-weight:700}
+.lead{margin:6px 0 0;font-size:13px;line-height:20px;color:var(--sub)}
+.pos{position:absolute;left:153px;top:450px;width:156px;height:34px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:#cfdaeb}
+.scr{position:relative;min-height:72px;padding:16px 0 0 36px}.scr+.scr{border-top:1px solid #b6ceff20}.scr>svg{position:absolute;left:0;top:23px;color:#bdcadf}
+.scr b{display:block;font-size:15px;line-height:20px}.st{position:relative;padding-left:14px;font-size:12px;line-height:16px;margin-top:3px;color:var(--hint)}
+.st:before{content:'';position:absolute;left:0;top:5px;width:7px;height:7px;border-radius:50%;background:var(--dim)}.st.on{color:var(--lit)}.st.on:before{background:var(--lit);box-shadow:0 0 10px #54f4d477}
+.st.busy:before{background:var(--warn)}
+.scr .say{font-size:12px;line-height:17px;margin:10px 0 14px;color:var(--sub)}.scr .say.bad{color:var(--danger)}
+.scr .btn{position:absolute;right:0;top:20px;height:32px;width:92px;padding:0;font-size:12.5px}.scr .btn.gear{right:100px;width:32px;color:#c3cbd9}
+.scr .btn.go{color:var(--onaccent)}
+.list{margin-top:10px}.add{height:46px;border-radius:23px;margin-top:12px;font-size:14px;border-color:#ffffff38}
+.drv{position:relative;margin-top:14px;border:1px solid #7cffe340;background:#7cffe30d;border-radius:16px;padding:12px 14px 14px 44px}.drv>svg{position:absolute;left:14px;top:13px;color:var(--lit)}
+.drv b{font-size:13px;line-height:18px;display:block}.drv p{margin:3px 0 0;font-size:12px;line-height:17px;color:var(--sub);padding-right:0}.drv .btn{height:30px;margin-top:10px;font-size:12.5px;padding:0 20px}
+.back{position:absolute;left:24px;top:64px;height:32px;padding:0 12px 0 6px;display:flex;align-items:center;gap:6px;font-size:13px;color:#cfdaeb}
+.grp{display:flex;align-items:center;margin:18px 0 8px;font-size:12px;line-height:16px;color:var(--lit);font-weight:700}.grp span{margin-left:auto;font-weight:400;color:var(--hint)}
+.near{position:relative;height:54px;border-radius:16px;background:var(--soft);border:1px solid #ffffff1f;margin-bottom:8px}.near.ok{background:#54f4d414;border-color:#54f4d440}
+.near>svg{position:absolute;left:14px;top:14px;color:var(--hint)}.near.ok>svg{color:var(--lit)}.near b{position:absolute;left:50px;top:8px;font-size:13.5px;line-height:19px}.near i{position:absolute;left:50px;top:28px;font:11.5px/16px 'Segoe UI','Microsoft YaHei UI';color:#8793ab}.near.ok i{color:var(--lit)}
+.near .btn{position:absolute;right:11px;top:11px;height:30px;padding:0 18px;font-size:12.5px}
+.man{display:flex;gap:8px}.fld{flex:1;height:36px;border-radius:12px;background:#ffffff0f;border:1px solid var(--line);font-size:13px;line-height:34px;padding:0 12px;color:var(--dim)}.man .btn{height:36px;border-radius:18px;padding:0 22px}
+.pin{position:absolute;left:238px;top:166px;width:420px;height:228px;border-radius:22px;background:#0f1a2d;border:1px solid #ffffff36;box-shadow:0 20px 60px #02071980;text-align:center}
+.pin h3{margin:0;position:absolute;left:20px;right:20px;top:22px;font-size:16px;line-height:22px}.pin .bx{position:absolute;left:44px;top:66px;display:flex;gap:8px}.pin .bx span{width:46px;height:58px;border-radius:14px;border:1px solid #ffffff29;background:#ffffff0b;font:600 27px/56px 'Segoe UI'}.pin .bx span:nth-child(4){margin-left:14px}
+.pin .bx .cur{border:2px solid var(--accent);color:var(--accent);font-weight:300;line-height:50px;background:#7cffe312}.pin p{position:absolute;left:20px;right:20px;top:136px;margin:0;font-size:12.5px;line-height:18px;color:var(--danger)}.pin .btn{position:absolute;right:20px;bottom:18px;height:32px;padding:0 20px}
+.radar{position:absolute;width:432px;height:432px;top:92px;left:25px;border-radius:50%;isolation:isolate;background:repeating-radial-gradient(circle,transparent 0 46px,#7fcdff30 47px,transparent 48px),radial-gradient(circle,#15547e66 0%,#184f7850 39%,transparent 71%)}
+.radar:before{content:'';position:absolute;inset:24px;border-radius:50%;background:conic-gradient(from 307deg,transparent,#5cffe808 24deg,#56fbd55c 98deg,#8cfff7b3 99deg,transparent 99.4deg);-webkit-mask-image:radial-gradient(circle,#000 45%,#000a 66%,transparent 72%)}
+.radar:after{content:'';position:absolute;inset:51px;border:1px dashed #73c9ff40;border-radius:50%;z-index:-1}
+.radar .beacon{position:absolute;left:175px;top:175px;width:82px;height:82px;border-radius:50%;display:grid;place-items:center;color:#a6fff6;background:linear-gradient(145deg,#2f737c,#0b2238);box-shadow:0 0 0 8px #5dffe51a,0 0 45px #3dffe83d,inset 0 0 0 1px #8cfff399}
+.speck{position:absolute;width:4px;height:4px;border-radius:50%;background:#9ff;box-shadow:0 0 8px #6ff}
+.place{position:absolute;left:0;right:0;top:64px;text-align:center}.place p{margin:6px auto 0;width:640px;font-size:13px;line-height:20px;color:var(--sub)}
+.map{position:absolute;left:96px;top:160px;width:704px;height:272px;border-radius:24px;border:1px solid #ffffff24;background:radial-gradient(circle,#a9ccff24 1px,transparent 1.3px) 0 0/18px 18px,#ffffff08}
+.mon{position:absolute;border-radius:12px;border:1.5px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:18px;font-weight:600}.mon small{font-weight:400;font-size:11px;line-height:15px;color:#c6d1e6}
+.under{position:absolute;left:0;right:0;top:450px;text-align:center}.under .btn{height:40px;border-radius:20px;padding:0 26px;font-size:14px}.under p{margin:10px 0 0;font-size:12px;line-height:17px;color:#8793ab}
+.dlg.scrset{top:61px;height:438px}.dlg.app2{top:108px;height:344px}
+.dlg .sub{position:absolute;left:20px;top:36px;font-size:12px;line-height:16px;color:#8793ab}
+.sl{position:absolute;left:46px;right:20px;height:30px;font-size:11px;line-height:30px;color:#8793ab;display:flex;gap:10px;align-items:center}.sl u{flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,#7cffe3 66.7%,#ffffff24 66.7%);position:relative}.sl u:after{content:'';position:absolute;left:66.7%;top:-6px;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:#7cffe3;box-shadow:0 0 0 4px #7cffe324}
+.val{position:absolute;right:0;top:9px;font:700 13px/19px Consolas;color:var(--accent)}
+.ft .btn.two{right:128px}.ft .kill{position:absolute;left:12px;top:9px;height:32px;border:0;background:none;color:var(--danger);padding:0 8px;right:auto;font-size:12.5px}
+.abt img{position:absolute;left:20px;width:48px;height:48px}.abt b{position:absolute;left:82px;font-size:16px;line-height:22px}.abt i{position:absolute;left:82px;font:12px/17px 'Segoe UI','Microsoft YaHei UI';color:#8793ab}.abt p{position:absolute;left:20px;right:20px;margin:0;font-size:12.5px;line-height:20px;color:var(--sub)}
+
+/* ---- 在线：已配对、发现得到、还没连接 ---- */
+.scr.live{z-index:1;margin:4px 0}.scr.live:before{content:'';position:absolute;inset:0 -14px;border-radius:18px;background:linear-gradient(90deg,#54f4d424,#54f4d40d);border:1px solid #54f4d459;box-shadow:0 0 26px #54f4d414;z-index:-1}
+.scr.live,.scr.live+.scr{border-top-color:transparent!important}.scr.live>svg{color:var(--lit)}
+.st.live:before,.st.live:after,.head .live:before{box-sizing:border-box}.st.live{color:var(--lit)}.st.live:before{background:none;border:1.8px solid var(--lit);left:-1px;top:4px;width:9px;height:9px}
+.st.live:after{content:'';position:absolute;left:-1px;top:4px;width:9px;height:9px;border-radius:50%;border:1px solid var(--lit);opacity:0;animation:ping 1.6s ease-out 3}
+@keyframes ping{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.st.live:after{animation:none}}
+.head .live:before{background:none;border:1.8px solid var(--lit);box-shadow:none}
+.scr .btn.go{box-shadow:0 0 18px #7cffe333}
+.sheet{position:absolute;left:56px;right:56px;top:72px}.sheet h2{font-size:22px;line-height:30px;margin-bottom:14px}
+.sheet .ln{display:grid;grid-template-columns:383px 1fr;column-gap:40px;align-items:center;min-height:84px}.sheet .ln>div:first-child{padding:0 14px}
+.sheet .ln p{margin:0;font-size:12.5px;line-height:19px;color:var(--sub)}.sheet .ln p b{color:var(--ink);display:block;font-size:13px}
+</style></head><body><script>
+function hologram(){
+  const waves=Array.from({length:64},(_,index)=>`<path d="M-10 ${55+index*1.48}C60 ${136+index*.24} 161 ${-26+index*2.4} 242 ${31+index*1.74}"/>`).join('');
+  const paths=Array.from({length:3},(_,index)=>`<ellipse cx="244" cy="256" rx="${165+index*29}" ry="${165+index*29}" fill="none" stroke="#93cef4" stroke-opacity="${.15-index*.045}" stroke-width=".9"/>`).join('');
+  const dust=Array.from({length:126},(_,index)=>`<circle cx="${236+Math.cos(index*7)*Math.sqrt(index)*19}" cy="${252+Math.sin(index*7)*Math.sqrt(index)*19}" r="${.4+(index%4)*.16}" fill="#b7efff" opacity="${.14+index%6*.073}"/>`).join('');
+  const panel=(tone,transform)=>`<g transform="${transform}">
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" filter="url(#halo)" opacity=".54"/>
+    <rect x="-4" y="2" width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" opacity=".7"/>
+    <rect width="226" height="146" rx="17" fill="url(#${tone})" stroke="url(#${tone}Edge)" stroke-width="2"/>
+    <rect x="4" y="4" width="218" height="138" rx="14" fill="url(#sheen)" stroke="#ffffff" stroke-opacity=".25"/>
+    <g clip-path="url(#face)" fill="none" stroke="url(#${tone}Edge)" opacity=".48" stroke-width=".6">${waves}</g>
+    <path d="M17 1H110M225 34V17Q225 1 209 1H180" fill="none" stroke="url(#spark)" stroke-width="2.4"/>
+  </g>`;
+  return `<svg class="art" viewBox="0 0 484 500" aria-hidden="true"><defs>
+  <linearGradient id="indigo" x2="1" y2="1"><stop stop-color="#b7baff"/><stop offset=".28" stop-color="#6768ef"/><stop offset=".7" stop-color="#28348f"/><stop offset="1" stop-color="#0c1238"/></linearGradient>
+  <linearGradient id="aqua" x2=".8" y2="1"><stop stop-color="#e0fffa" stop-opacity=".9"/><stop offset=".26" stop-color="#43e5e6" stop-opacity=".86"/><stop offset=".63" stop-color="#127da0" stop-opacity=".86"/><stop offset="1" stop-color="#10294c" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="indigoEdge" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#afaaff"/><stop offset=".78" stop-color="#706bff"/><stop offset="1" stop-color="#c1c5ff"/></linearGradient>
+  <linearGradient id="aquaEdge" x2=".7" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="#89fff0"/><stop offset=".8" stop-color="#3db9dd"/><stop offset="1" stop-color="#d5fffc"/></linearGradient>
+  <linearGradient id="sheen" x2="1" y2=".3"><stop stop-color="white" stop-opacity=".27"/><stop offset=".48" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="spark"><stop stop-color="white" stop-opacity="0"/><stop offset=".3" stop-color="white"/><stop offset=".6" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+  <clipPath id="face"><rect x="1" y="1" width="224" height="144" rx="16"/></clipPath>
+  <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="25"/></filter>
+  <filter id="point" x="-600%" y="-600%" width="1300%" height="1300%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+  ${paths}${dust}<ellipse cx="244" cy="256" rx="193" ry="193" fill="none" stroke="#9eefff" stroke-dasharray="1 13" opacity=".54"/>
+  ${[[86,135,'#a9a1ff'],[399,310,'#79ffec'],[351,130,'#e6d7ff'],[126,371,'#7fffee']].map(([left,top,color])=>`<circle cx="${left}" cy="${top}" r="5" fill="${color}" filter="url(#point)"/><circle cx="${left}" cy="${top}" r="2.5" fill="${color}"/>`).join('')}
+  ${panel('indigo','matrix(.94 -.27 0 1 96 177)')}${panel('aqua','matrix(.94 -.27 0 1 173 243)')}
+  </svg>`;
+}
+
+
+
+const P={tv:'M4 4.5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2v-10q0-2 2-2ZM8 22h8M12 18.5V22',laptop:'M5 5h14q1 0 1 1v10H4V6q0-1 1-1ZM2 19h20',refresh:'M20 10a8 8 0 0 0-13.7-3.7L3.5 9M3.5 3.5V9H9m-5 5a8 8 0 0 0 13.7 3.7l2.8-2.7m0 5.5V15H15',min:'M3 12h18',close:'M4 4l16 16M20 4 4 20',
+sliders:'M3 8h10M19 8h2M3 16h2M11 16h10M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM8 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',win:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Z',twin:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 9h18',trend:'M3 16l5-5 4 4 8-9',chip:'M5 4h14q1 0 1 1v14q0 1-1 1H5q-1 0-1-1V5q0-1 1-1ZM9 9h6v6H9Z',play:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM10 9l5 3-5 3Z',power:'M12 3v9M7 6a8 8 0 1 0 10 0',clock:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l3 2',lines:'M4 7h16M4 12h16M4 17h10',down:'M6 9l6 6 6-6'};
+const ic=(k,s=18,w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[k]}"/></svg>`;
+
+
+Object.assign(P,{tablet:'M7 2.5h10q2 0 2 2v15q0 2-2 2H7q-2 0-2-2v-15q0-2 2-2ZM11 18h2',plus:'M12 5v14M5 12h14',left:'M15 5l-7 7 7 7',arrange:'M4 4h9q2 0 2 2v6q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM18 9h2q2 0 2 2v7q0 2-2 2h-7q-2 0-2-2',info:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 11v5M12 7.6v.2',res:'M4 5h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1V6q0-1 1-1ZM7 12V9h3M17 12v3h-3',lock:'M6 11h12q1 0 1 1v7q0 1-1 1H6q-1 0-1-1v-7q0-1 1-1ZM8 11V8a4 4 0 0 1 8 0v3',wifi:'M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5v.1'});
+const bar=`<div class="bar"><img src="data:image/png;base64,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"><b>无线扩展屏</b><div class="cap" style="right:47px">${ic('min',13,1.6)}</div><div class="cap" style="right:1px">${ic('close',13,1.6)}</div></div>`;
+const head=(t,on)=>`<div class="col head">${ic('laptop',24)}<div class="nm">书房电脑</div><div class="st ${on?'on':''}" style="margin:0">${t}</div><div class="btn">${ic('sliders',15)}设置</div></div>`;
+const scr=(i,n,s,cls,b,go,say,bad)=>`<div class="scr">${ic(i,26,1.6)}<b>${n}</b><div class="st ${cls}">${s}</div><div class="btn gear">${ic('sliders',16)}</div><div class="btn ${go?'go':''}">${b}</div>${say?`<div class="say ${bad?'bad':''}">${say}</div>`:''}</div>`;
+const add=(go)=>`<div class="btn add ${go?'go':''}">${ic('plus',17,2)}添加屏幕</div>`;
+const pos=`<div class="pos">${ic('arrange',19,1.6)}调整屏幕位置</div>`;
+const home=(h,body)=>bar+hologram()+pos+h+`<div class="col mid">${body}</div>`;
+const tv=scr('tv','客厅电视','已连接','on','断开连接',0),pad=scr('laptop','书房平板','未连接 · 上次连接 昨天 22:14','','连接',1);
+const base=home(head('1 台屏幕已连接',1),`<h2>我的屏幕</h2><div class="list">${tv}${pad}</div>${add()}`);
+const drv=`<div class="drv">${ic('info',20)}<b>还差一步：安装扩展屏组件</b><p>安装后，连接的屏幕才会成为独立的扩展屏；现在显示的是主屏画面</p><div class="btn go">安装</div></div>`;
+const back=`<div class="back">${ic('left',18,2)}返回</div>`;
+const radar=`<div class="radar"><div class="beacon">${ic('laptop',38,1.6)}</div>${[[94,110],[365,280],[248,352],[189,65],[57,237],[291,271]].map(([l,t])=>`<span class="speck" style="left:${l}px;top:${t}px"></span>`).join('')}</div>`;
+const near=(i,n,s,b,ok)=>`<div class="near ${ok?'ok':''}">${ic(i,24,1.6)}<b>${n}</b><i>${s}</i>${b?`<div class="btn go">${b}</div>`:''}</div>`;
+const row=(y,i,t,s,c,f)=>`<div class="r ${f?'f':''}" style="top:${y}px">${ic(i,16)}<span class="${s?'':'one'}">${t}</span>${s?`<i>${s}</i>`:''}${c}</div>`;
+const tg=v=>`<div class="tg ${v?'':'off'}"></div>`,dd=t=>`<div class="dd">${t}${ic('down',13,2)}</div>`;
+const h4=(y,t)=>`<h4 style="top:${y}px">${t}</h4>`;
+const scrset=ft=>`<div class="shade"><div class="dlg scrset"><h3 style="top:-4px">客厅电视</h3><div class="sub">安卓电视 · 已配对 · 上次连接 2 分钟前</div>${ic('close',14,2)}`+h4(66,'画面')+
+row(82,'res','分辨率','',dd('1920 × 1080（全高清）'),1)+row(119,'trend','流畅度','',dd('60 帧/秒'))+row(156,'wifi','占用网速','','<div class="val">14 Mbps</div>')+`<div class="sl" style="top:189px">更省网速<u></u>更清晰</div>`+
+h4(236,'更多设置')+row(252,'chip','使用显卡','',dd('自动选择'),1)+row(289,'play','编码器','推荐用自动，画面更流畅',dd('自动（推荐）'))+row(326,'lock','视频加密','加密后更安全，会略微增加电脑负担',tg(0))+`<div class="ft">${ft}</div></div></div>`;
+const mon=(l,t,w,h,n,s,c,f)=>`<div class="mon" style="left:${l}px;top:${t}px;width:${w}px;height:${h}px;border-color:${c};background:${f}">${n}<small>${s}</small></div>`;
+const row8=(i,n,k,when)=>{const m={live:['在线，可以直接连接','live','连接',1],off:['未连接 · 上次连接 '+when,'','连接',0],on:['已连接','on','断开连接',0],busy:['正在连接…','busy','取消',0]}[k];
+  return scr(i,n,m[0],m[1],m[2],m[3]).replace('class="scr"',`class="scr ${k==='live'?'live':''}"`);};
+const head8=(t,c)=>head(t,c!=='').replace('书房电脑','DESKTOP-BLIOA6U').replace('class="st on"',`class="st on ${c}"`);
+const page=(h,rows)=>home(h,`<h2>我的屏幕</h2><div class="list">${rows}</div>${add()}`);
+const ln=(r,t,d)=>`<div class="ln"><div>${r}</div><p><b>${t}</b>${d}</p></div>`;
+const A='客厅投影仪',B='DESKTOP-T00NS16';
+const S={
+online:['01 在线的屏幕排到最上面',page(head8('1 台屏幕在线，可以连接','live'),row8('laptop',B,'live')+row8('tv',A,'off','昨天 21:25'))],
+mixed:['02 三台：在线、已连接、未连接',page(head8('1 台屏幕已连接','on'),row8('tv',A,'live')+row8('laptop',B,'on')+row8('laptop','书房平板','off','周一 20:10'))],
+offline:['03 都不在线',page(head8('没有连接屏幕',''),row8('tv',A,'off','昨天 21:25')+row8('laptop',B,'off','刚刚'))],
+states:['04 状态对照',bar+`<div class="sheet"><h2>四种状态，从上到下也是排列顺序</h2>
+${ln(row8('tv',A,'live'),'在线（新增）','青绿底色和描边，图标点亮，空心圆点扩散 3 次后静止；实心「连接」是这一行的主操作')}
+${ln(row8('tv',A,'busy'),'正在连接','点「连接」后底色收起，圆点变橙，按钮变为「取消」')}
+${ln(row8('tv',A,'on'),'已连接','实心发光圆点，没有底色：已经连上，不需要再提醒')}
+${ln(row8('tv',A,'off','昨天 21:25'),'未连接','「连接」改为描边按钮，仍可点击：查找被防火墙挡住时，还能按上次的地址连接')}</div>`]};
+const one=location.hash.slice(1),app=k=>`<div class="app">${S[k][1]}<div class="frame"></div></div>`;
+document.body.innerHTML=S[one]?app(one):'<div id="all">'+Object.keys(S).map(k=>`<figure><figcaption>${S[k][0]}</figcaption>${app(k)}</figure>`).join('')+'</div>';
+</script></body></html>

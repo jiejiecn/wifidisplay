@@ -92,12 +92,17 @@ class CloseButton : public Widget {
   }
 };
 
-// Dot and one line: connected (lit), in between (warning colour) or neither.
+// Dot and one line: connected (lit), in between (warning colour) or neither; or a hollow lit dot (online, can be
+// connected to), from which a ring may spread.
 class StatusLine : public Widget {
  public:
   std::wstring text;
   bool on = false;
   bool busy = false;
+  bool hollow = false;
+  float ringScale = 1.0f, ringOpacity = 0.0f;  // the ring, relative to the hollow dot; none while transparent
+  // What the ring covers at its widest, for repainting only that.
+  Rect ringArea() const { return {bounds.x - 9.5f, bounds.cy() - 12.5f, 26.0f, 26.0f}; }
   void paintSelf(Canvas& c) override;
 };
 

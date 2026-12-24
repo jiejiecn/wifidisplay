@@ -278,6 +278,7 @@ static void redisplay(NSView* view) {
   [_window orderOut:nil];
   // Nobody looks at the 选择屏幕 page of a hidden window.
   _vm->setConnectPageVisible(false);
+  [self screensPointerMoved];
   if (self.onHidden) self.onHidden();
   return NO;
 }
@@ -300,6 +301,12 @@ static void redisplay(NSView* view) {
   [NSApp activateIgnoringOtherApps:YES];
   if (_page == PageId::Connect) _vm->setConnectPageVisible(true);
   if (_dialog) [_window makeFirstResponder:_dialog];
+  [self screensPointerMoved];
+}
+
+// A window hidden or shown again takes the new order of the screens at once.
+- (void)screensPointerMoved {
+  [static_cast<EDScreensPage*>(_pages[static_cast<size_t>(PageId::Screens)]) pointerMoved];
 }
 
 - (BOOL)renderToPng:(NSString*)path width:(int)width height:(int)height scale:(int)scale {

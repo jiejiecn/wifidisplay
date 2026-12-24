@@ -31,6 +31,7 @@ class Recorder : public SceneViewModel {
   std::vector<std::string> calls;
   std::vector<std::wstring> codes, addresses;
   std::vector<ScreenInfo> updates;
+  std::vector<ScreenInfo>& saved() { return list_; }
   bool connectBusy = false;
   bool connectVisible = false;
   bool addressNeedsCode = false;
@@ -931,6 +932,286 @@ TEST_F(Ui, Closing) {
   [[win.window standardWindowButton:NSWindowCloseButton] performClick:nil];
   EXPECT_EQ(hidden, 1);
   EXPECT_EQ(closed, 1);
+}
+
+// ------------------------------------------------------------------ 在线屏幕提示
+using Names = std::vector<std::string>;
+
+// The window is never shown: what the rows depend on is set here.
+class Online : public Ui {
+ protected:
+  void openOnline(const std::wstring& state = L"online", const SceneOptions& scene = {}) {
+    MockOptions options;
+    options.state = state;
+    open(options, scene);
+    shown = true;
+    animations = true;
+    pointer = nil;
+    Online* test = this;
+    page().onScreen = ^BOOL {
+      return test->shown;
+    };
+    page().animationsOn = ^BOOL {
+      return test->animations;
+    };
+    page().pointer = ^NSValue* {
+      return test->pointer;
+    };
+  }
+  void TearDown() override {
+    if (win) {  // no timer of one test runs into the next
+      shown = false;
+      [page() advance:0];
+      EXPECT_FALSE(page().motionRunning);
+    }
+    Ui::TearDown();
+  }
+  // Nothing ready, in the saved order: the projector first.
+  void nothingReady() {
+    for (ScreenInfo& s : vm->saved()) s.ready = false;
+    [win modelChanged];
+    finish();
+  }
+  void ready(size_t index, bool on = true) {
+    vm->saved()[index].ready = on;
+    [win modelChanged];
+  }
+  void finish() { [page() advance:10]; }
+  EDScreensPage* page() { return static_cast<EDScreensPage*>(ofClass(@"EDScreensPage")[0]); }
+  // The rows as one sees them, top to bottom.
+  std::vector<NSView*> rows() {
+    auto found = ofClass(@"EDScreenRow");
+    std::sort(found.begin(), found.end(),
+              [](NSView* a, NSView* b) { return a.frame.origin.y < b.frame.origin.y; });
+    return found;
+  }
+  NSString* nameOf(NSView* row) { return all<EDLabel>(row).at(0).text; }
+  std::vector<std::string> names() {
+    std::vector<std::string> out;
+    for (NSView* r : rows()) out.push_back(nameOf(r).UTF8String);
+    return out;
+  }
+  NSView* rowNamed(NSString* name) {
+    for (NSView* r : rows())
+      if ([nameOf(r) isEqual:name]) return r;
+    return nil;
+  }
+  EDStatus* statusOf(NSView* row) { return all<EDStatus>(row).at(0); }
+  EDButton* connectOf(NSView* row) {
+    for (EDButton* b : all<EDButton>(row))
+      if (b.title.length) return b;
+    return nil;
+  }
+  CGFloat top(NSString* name) { return rowNamed(name).frame.origin.y; }
+  NSValue* over(NSView* view) {
+    return [NSValue valueWithPoint:[view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds))
+                                               toView:page()]];
+  }
+  CGFloat ringOpacity(NSView* row) {
+    std::vector<NSView*> found;
+    collect(row, EDPing.class, found);
+    return static_cast<EDPing*>(found.at(0)).opacity;
+  }
+
+  NSString* const projector = @"客厅投影仪";
+  NSString* const desktop = @"DESKTOP-T00NS16";
+  BOOL shown = YES, animations = YES;
+  NSValue* pointer = nil;
+};
+
+TEST_F(Online, AReadyRowSaysSoAndHasTheFilledButton) {
+  openOnline();
+  EXPECT_EQ(names(), (Names{desktop.UTF8String, projector.UTF8String}));
+  EXPECT_TRUE([statusOf(rowNamed(desktop)).text isEqual:@"在线，可以直接连接"]);
+  EXPECT_TRUE(statusOf(rowNamed(desktop)).hollow);
+  EXPECT_EQ(connectOf(rowNamed(desktop)).style, EDButtonGo);
+  EXPECT_FALSE(statusOf(rowNamed(projector)).hollow);
+  EXPECT_EQ(connectOf(rowNamed(projector)).style, EDButtonQuiet);
+  // 4 free above and below the fill; the fill reaches 14 beyond the row on both sides.
+  EXPECT_EQ(NSHeight(rowNamed(desktop).frame), NSHeight(rowNamed(projector).frame) + 8);
+  EXPECT_EQ(NSWidth(rowNamed(desktop).frame), 337 + 28);
+
+  vm->saved()[1].error = L"错误";
+  [win modelChanged];
+  EXPECT_TRUE([statusOf(rowNamed(desktop)).text isEqual:@"在线"]);
+
+  vm->saved()[0].needsPairing = true;
+  [win modelChanged];
+  EXPECT_EQ(connectOf(rowNamed(projector)).style, EDButtonGo);  // 配对 stays filled
+  click(connectOf(rowNamed(desktop)));
+  EXPECT_EQ(vm->calls, (std::vector<std::string>{"connect 2"}));
+  EXPECT_FALSE(statusOf(rowNamed(desktop)).hollow);
+}
+
+TEST_F(Online, TheOnlyScreen) {
+  SceneOptions scene;
+  scene.screens = 1;
+  openOnline(L"online", scene);
+  EDStatus* status = all<EDStatus>().at(0);
+  EXPECT_FALSE(status.hollow);
+  EDButton* connect = named<EDButton>(@"连接“客厅投影仪”");
+  EXPECT_EQ(connect.style, EDButtonQuiet);
+  const NSRect place = connect.frame;
+  ready(0);
+  EXPECT_TRUE(status.hollow);
+  EXPECT_TRUE([status.text isEqual:@"在线，可以直接连接"]);
+  EXPECT_EQ(connect.style, EDButtonGo);
+  EXPECT_TRUE(NSEqualRects(connect.frame, place))
+      << NSStringFromRect(connect.frame).UTF8String << " was " << NSStringFromRect(place).UTF8String;
+  EXPECT_TRUE(page().motionRunning);  // the ring
+  [page() advance:0.4];
+  std::vector<NSView*> rings;
+  collect(page(), EDPing.class, rings);
+  ASSERT_EQ(rings.size(), 1u);
+  EXPECT_GT(static_cast<EDPing*>(rings[0]).scale, 1);
+  EXPECT_GT(static_cast<EDPing*>(rings[0]).opacity, 0);
+  finish();
+  EXPECT_EQ(static_cast<EDPing*>(rings[0]).opacity, 0);
+  EXPECT_FALSE(page().motionRunning);
+}
+
+TEST_F(Online, ReadyRowsGoFirstAndSlideThere) {
+  openOnline();
+  nothingReady();
+  EXPECT_EQ(names(), (Names{projector.UTF8String, desktop.UTF8String}));
+  const CGFloat from = top(desktop);
+  ready(1);
+  EXPECT_TRUE(page().motionRunning);
+  EXPECT_NEAR(top(desktop), from, 0.5);  // still where it was
+  [page() advance:0.1];
+  const CGFloat between = top(desktop);
+  EXPECT_LT(between, from);
+  // A state that arrives meanwhile leaves the row on its way.
+  [win modelChanged];
+  EXPECT_NEAR(top(desktop), between, 0.5);
+  // VoiceOver and Tab go in the order shown.
+  NSView* canvas = rowNamed(desktop).superview;
+  EXPECT_EQ(canvas.subviews.firstObject, rowNamed(desktop));
+  [page() advance:0.1];
+  EXPECT_EQ(names(), (Names{desktop.UTF8String, projector.UTF8String}));
+  EXPECT_EQ(top(desktop), 4);
+  EXPECT_TRUE(page().motionRunning);  // the ring spreads on
+  EXPECT_GT(ringOpacity(rowNamed(desktop)), 0);
+  [page() advance:4.8];
+  EXPECT_FALSE(page().motionRunning);
+  EXPECT_EQ(ringOpacity(rowNamed(desktop)), 0);
+}
+
+TEST_F(Online, TheTimerEndsByItself) {
+  openOnline();
+  nothingReady();
+  ready(1);
+  ASSERT_TRUE(page().motionRunning);
+  NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:20];
+  while (page().motionRunning && limit.timeIntervalSinceNow > 0)
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  EXPECT_FALSE(page().motionRunning);
+  EXPECT_EQ(top(desktop), 4);
+}
+
+TEST_F(Online, RowsStayWhileThePointerIsOnThem) {
+  openOnline();
+  nothingReady();
+  pointer = over(rowNamed(projector));
+  ready(1);
+  EXPECT_EQ(names(), (Names{projector.UTF8String, desktop.UTF8String}));
+  EXPECT_TRUE(statusOf(rowNamed(desktop)).hollow);  // restyled where it is
+
+  // A screen that comes follows the others, ready or not.
+  ScreenInfo added = vm->saved()[1];
+  added.id = 3;
+  added.name = L"新屏幕";
+  vm->saved().push_back(added);
+  [win modelChanged];
+  EXPECT_EQ(names(), (Names{projector.UTF8String, desktop.UTF8String, "新屏幕"}));
+  [page() pointerMoved];  // still on the rows
+  EXPECT_EQ(names(), (Names{projector.UTF8String, desktop.UTF8String, "新屏幕"}));
+
+  pointer = [NSValue valueWithPoint:NSMakePoint(200, 300)];  // beside the list
+  [page() pointerMoved];
+  finish();
+  EXPECT_EQ(names(), (Names{desktop.UTF8String, "新屏幕", projector.UTF8String}));
+}
+
+TEST_F(Online, LeavingTheWindowSortsToo) {
+  openOnline();
+  nothingReady();
+  pointer = over(rowNamed(projector));
+  ready(1);
+  EXPECT_EQ(names(), (Names{projector.UTF8String, desktop.UTF8String}));
+  pointer = nil;
+  [page() pointerMoved];
+  finish();
+  EXPECT_EQ(names(), (Names{desktop.UTF8String, projector.UTF8String}));
+}
+
+TEST_F(Online, ReducedMotionJumpsWithoutATimer) {
+  openOnline();
+  nothingReady();
+  animations = NO;
+  ready(1);
+  EXPECT_FALSE(page().motionRunning);
+  EXPECT_EQ(top(desktop), 4);
+  EXPECT_EQ(ringOpacity(rowNamed(desktop)), 0);
+}
+
+TEST_F(Online, AHiddenWindowTakesTheNewOrderAtOnce) {
+  openOnline();
+  nothingReady();
+  pointer = over(rowNamed(projector));
+  shown = NO;
+  ready(1);
+  EXPECT_FALSE(page().motionRunning);
+  EXPECT_EQ(top(desktop), 4);
+}
+
+TEST_F(Online, HidingEndsWhatMoves) {
+  openOnline();
+  nothingReady();
+  ready(1);
+  ASSERT_TRUE(page().motionRunning);
+  shown = NO;
+  [page() advance:0];
+  EXPECT_FALSE(page().motionRunning);
+  EXPECT_EQ(top(desktop), 4);
+  EXPECT_EQ(ringOpacity(rowNamed(desktop)), 0);
+}
+
+TEST_F(Online, TheCodeDialogPausesTheRows) {
+  openOnline();
+  nothingReady();
+  ready(1);
+  vm->activateNearby(L"1");  // opens the code dialog
+  [win modelChanged];
+  ASSERT_NE(dialog(), nil);
+  EXPECT_FALSE(page().motionRunning);
+  vm->closePairDialog();
+  [win modelChanged];
+  EXPECT_TRUE(page().motionRunning);
+}
+
+TEST_F(Online, TwoReadyRowsNeedNoScrolling) {
+  openOnline();
+  ready(0);
+  finish();
+  NSScrollView* list = static_cast<NSScrollView*>(ofClass(@"EDList")[0]);
+  EXPECT_LE(NSHeight(list.documentView.frame), NSHeight(list.contentView.bounds));
+  // The fills are not cut off at the sides.
+  for (NSView* r : rows()) EXPECT_TRUE(NSContainsRect(r.superview.bounds, r.frame));
+  expectTidy("two ready");
+}
+
+TEST_F(Online, ThreeWithTheCardStayTidy) {
+  for (const bool longName : {false, true}) {
+    MockOptions mock;
+    mock.state = L"mixed";
+    mock.driver = L"permission";
+    SceneOptions scene;
+    scene.longName = longName;
+    open(mock, scene);
+    expectTidy("mixed with the card");
+    EXPECT_LE(NSMaxY([named<EDButton>(@"添加屏幕") frame]), 540);
+  }
 }
 
 }  // namespace

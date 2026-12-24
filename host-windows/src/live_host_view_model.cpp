@@ -12,6 +12,7 @@
 #include "ed/net/control_channel.h"
 #include "ed/net/identity.h"
 #include "live_host_platform.h"
+#include "screen_order.h"
 
 namespace ed::host {
 namespace {
@@ -262,6 +263,10 @@ std::vector<ScreenInfo> LiveHostViewModel::screens() const {
     s.advanced.encrypt = d.settings.encrypt;
     list.push_back(std::move(s));
   }
+  std::vector<int> seen;
+  for (const OnlineScreen& s : manager_->online())
+    if (s.screenId && s.state == LinkState::Disconnected) seen.push_back(s.screenId);
+  markReady(list, seen, manager_->activeCount(), kMaxConnections);
   return list;
 }
 

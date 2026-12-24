@@ -4,6 +4,8 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "ed/ui/cosmos.h"
 #include "host_view_model.h"
@@ -22,12 +24,22 @@ struct HostServices {
   std::function<void()> openSettings;         // the 设置 dialog
   std::function<void(int)> openScreen;        // the dialog of one screen
   std::function<void()> changed;              // re-read the view model after a call into it
+  // Where the pointer is while it can rest on the page: the window in sight, no dialog over it.
+  std::function<std::optional<ed::ui::Point>()> pointer;
+  std::function<bool()> canAnimate;  // the main view is in sight and animations are on
 };
 
 class HostPage : public ed::ui::Page {
  public:
   explicit HostPage(HostServices& s) : svc_(s) {}
   virtual void refresh() {}  // re-read the view model
+
+  // What moves on a page. The window runs the timer while moving() and it can be seen.
+  virtual void pointerMoved() {}
+  virtual bool moving() const { return false; }
+  virtual void advance(double /*seconds*/) {}
+  virtual void settle() {}  // everything goes where it belongs at once
+  virtual std::vector<Rect> movingAreas() const { return {}; }
 
  protected:
   HostServices& svc_;

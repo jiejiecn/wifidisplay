@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <chrono>
+#include <optional>
 
 #include "ed/ui/tray_icon.h"
 #include "ed/ui/window.h"
@@ -34,11 +35,16 @@ class HostWindow : public ed::ui::Window {
   // The sweep of 添加屏幕: whether its timer runs, and how far it has turned in all.
   bool radarRunning() const { return radarTimer_ != 0; }
   double radarSwept() const { return radarSwept_; }
+  // The rows of the main view: whether their timer runs.
+  bool motionRunning() const { return motionTimer_ != 0; }
 
  protected:
-  // What the sweep needs besides the page: a window the user can see, and animations not turned off in Windows.
+  // What the animations need besides the page: a window the user can see, and animations not turned off in Windows.
   virtual bool onScreen() const;
   virtual bool animationsOn() const;
+  // Where the pointer is in the window (logical px); nothing when it is elsewhere.
+  virtual std::optional<ed::ui::Point> pointer() const { return pointer_; }
+  void onPointer(std::optional<ed::ui::Point> at) override;
   void layoutContent(const ed::ui::Rect& area) override;
   void paintBackground(ed::ui::Canvas& c) override;
   bool onKeyDown(UINT vk) override;
@@ -51,6 +57,12 @@ class HostWindow : public ed::ui::Window {
   // Starts, advances or stops the sweep; each paint of the window calls it.
   void syncRadar();
   void stopRadar();
+  HostPage* screensPage() const { return pages_[static_cast<size_t>(PageId::Screens)]; }
+  bool motionAllowed() const;
+  // Starts or stops the timer of the main view's rows.
+  void syncMotion();
+  void tickMotion();
+  void stopMotion();
 
   IHostViewModel& vm_;
   ed::ui::TrayIcon* tray_ = nullptr;
@@ -64,6 +76,9 @@ class HostWindow : public ed::ui::Window {
   int radarTimer_ = 0;  // 0: stopped
   double radarSwept_ = 0;  // degrees
   std::chrono::steady_clock::time_point radarAt_;  // up to when radarSwept_ counts, while running
+  std::optional<ed::ui::Point> pointer_;
+  int motionTimer_ = 0;  // 0: stopped
+  std::chrono::steady_clock::time_point motionAt_;  // up to when the rows have moved, while running
 };
 
 }  // namespace ed::host

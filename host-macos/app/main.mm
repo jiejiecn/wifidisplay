@@ -5,8 +5,8 @@
 //   --autostart                        the same, minimized (开机自动启动)
 //   --demo                             with mock data
 //   --screenshot <out.png> [--page screens|arrange|connect|about|settings] [--expand-more] [--scale 2]
-//                [--gpu n] [--encoder id] [--mbps n] [--window WxH] [--state reconnecting|two]
-//                [--screens 0..4] [--case disconnected|needs-pairing|reconnecting|error] [--long-name]
+//                [--gpu n] [--encoder id] [--mbps n] [--window WxH] [--state reconnecting|two|online|mixed|offline]
+//                [--screens 0..4] [--case disconnected|online|needs-pairing|reconnecting|error] [--long-name]
 //                [--removable] [--nearby all|none] [--address] [--address-error <text>]
 //                [--driver permission|reopen|unsupported] [--dialog empty|busy|error] [--digits <typed>]
 //                [--dialog-error <text>]

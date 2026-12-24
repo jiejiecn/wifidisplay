@@ -80,10 +80,11 @@ check() {
 }
 
 # Windows 7 targets (ed_common, ed_net and their tests), then the Windows 10 ones (Host).
-check 0x0601 net-win32/src/*.cpp common/src/util/json_file.cpp \
+check 0x0601 net-win32/src/*.cpp common/src/util/json_file.cpp ui-win32/src/*.cpp \
     tests/net/control_channel_test.cpp tests/net/secure_channel_test.cpp tests/net/stores_test.cpp
 check 0x0A00 host-windows/core/src/*.cpp host-windows/src/*.cpp tools/host-probe/*.cpp \
-    tests/host/session_test.cpp tests/host/screen_manager_test.cpp
+    tests/host/session_test.cpp tests/host/screen_manager_test.cpp tests/host/view_test.cpp \
+    tests/host/screen_order_test.cpp
 
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 ED_SYNTAX_WORKER=1 deps=$deps xargs -n 3 -P "$jobs" sh "$repo/tools/check-windows-syntax.sh" "$results" <"$results/list"

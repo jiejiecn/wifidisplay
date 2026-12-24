@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,8 @@ class Window {
     (void)message;
     return false;
   }
+  // The pointer moved within the window (logical px), or left it.
+  virtual void onPointer(std::optional<Point> at) { (void)at; }
   // Key press (virtual key code); return true when handled. Escape closes popups before this is called.
   virtual bool onKeyDown(UINT vk) {
     (void)vk;
