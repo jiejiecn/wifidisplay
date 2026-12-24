@@ -713,6 +713,7 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         trackingLeave_ = true;
       }
       handleMouseMove(toLogical(l));
+      onPointer(toLogical(l));
       return 0;
     }
     case WM_MOUSELEAVE:
@@ -724,6 +725,7 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
           invalidate();
         }
       }
+      onPointer(std::nullopt);
       return 0;
     case WM_LBUTTONDOWN:
       graveyard_.clear();

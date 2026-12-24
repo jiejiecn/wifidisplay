@@ -6,7 +6,8 @@ namespace ed::host {
 
 // Extra states for screenshots; the default is the mockup.
 struct MockOptions {
-  // "reconnecting", "error" (and the second screen failed), "two" (both connected), "none" (no screens)
+  // "reconnecting", "error" (and the second screen failed), "two" (both connected), "none" (no screens);
+  // 在线屏幕提示: "online", "mixed", "offline"
   std::wstring state;
   std::wstring driver;  // "missing", "installing", "failed", "restart", "refused", "broken", "update", "modes"
                         // macOS: "permission", "reopen", "unsupported"
@@ -50,11 +51,14 @@ class MockHostViewModel : public IHostViewModel {
   std::wstring computerName() const override { return L"书房电脑"; }
 
  private:
+  // Which screens are ready after a change to `screens_` or `seen_`.
+  void updateReady();
   void changed() {
     if (onChanged) onChanged();
   }
 
   std::vector<ScreenInfo> screens_;
+  std::vector<int> seen_;  // the screens the demo pretends to discover
   bool allNearby_ = false;
   bool autostart_ = false;
   PairDialogState dialog_;

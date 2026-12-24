@@ -162,6 +162,8 @@ class ScreenManager {
     std::vector<Screen> screens() const;
     std::optional<Screen> screen(int id) const;
     bool trusted(const std::string& peerId) const;
+    // The connections that count towards kMaxConnections, attempts that are not saved yet included.
+    int activeCount() const;
 
     // Connects again the screens that were connected when the Host ended and whose display allows it.
     void autoConnect();
@@ -215,7 +217,6 @@ class ScreenManager {
     Entry* byId(int id);
     const Entry* byId(int id) const;
     Entry* byKey(int key);
-    int activeCount() const;
     std::size_t indexOf(const Entry& entry) const;
     StreamSettings streamSettings(const Entry& entry) const;
     void start(Entry& entry, const SessionAuth& auth);

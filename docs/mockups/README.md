@@ -99,6 +99,15 @@ msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-facto
 
 动画：扫描层绕圆心顺时针匀速旋转，4.5 秒一圈；亮边扫过光点时该处亮起，随后 60°（0.75 秒）内淡出。静止画面是第一帧；窗口隐藏或最小化、有对话框时暂停，Windows 关闭动画时停在静止画面。
 
+### 电脑端 v8：在线屏幕提示（2026-12-24，叠加在 v7 上）
+
+总览 [style-cosmos-v8-host-online.png](style-cosmos-v8-host-online.png)，源文件 [style-cosmos-v8-host-online.html](style-cosmos-v8-host-online.html)，单张见 [v8-online/](v8-online/)：[01 在线的屏幕排到最上面](v8-online/01-online.png)、[02 三台](v8-online/02-mixed.png)、[03 都不在线](v8-online/03-offline.png)、[04 状态对照](v8-online/04-states.png)。规则见 02-architecture §3.3「在线屏幕提示」。
+
+- 只取代 v7/01、02 中屏幕行的样式和顺序，其余仍以 v7 为准；v7 未重绘（其中未连接的「连接」应为描边按钮）。
+- 高亮底：比右栏左右各宽 14、圆角 18，横向渐变 `#54f4d4` 14% → 5%，描边 `#54f4d4` 35%；上下各留 4，两张相邻时间隔 8（源文件里是 4，以本文为准）。高亮行与相邻行之间没有分割线。
+- 空心圆点外径 9、线宽 1.8；扩散环从 9 放大到 2.4 倍，不透明度 80% → 0。
+- macOS 的尺寸见 [v4/macos-host.md](v4/macos-host.md)「在线屏幕提示」。
+
 ### 显示端 v5：简化主界面（2026-12-23，界面样式已被 v6 取代）
 
 总览 [style-c-fluent-light-v5-display.png](style-c-fluent-light-v5-display.png)，源文件 [style-c-fluent-light-v5-display.html](style-c-fluent-light-v5-display.html)，单张见 [v5/](v5/)（01～04）。主界面与设置的内容划分沿用至 v6。

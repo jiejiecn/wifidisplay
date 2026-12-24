@@ -5,7 +5,7 @@
 //   --autostart                        the same, minimized (开机自动启动)
 //   --demo                             with mock data
 //   --screenshot <out.png> [--page screens|arrange|connect|settings] [--expand-more] [--gpu n] [--encoder id]
-//                [--mbps n] [--window WxH] [--state reconnecting|error|two|none] [--nearby all]
+//                [--mbps n] [--window WxH] [--state reconnecting|error|two|none|online|mixed|offline] [--nearby all]
 //                [--driver missing|installing|failed|restart|refused|broken|update|modes] [--dialog empty|busy|error]
 //                                      offscreen rendering of the mock; --live-empty: of the real empty state;
 //                                      --expand-more, --mbps: the first screen's dialog; --mbps moves its

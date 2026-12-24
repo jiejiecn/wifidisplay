@@ -20,11 +20,24 @@
 - (CGFloat)heightForWidth:(CGFloat)width;
 @end
 
-// A status dot and its word; lit and glowing while connected. The dot starts 5 points in (room for the glow).
+// A status dot and its word; lit and glowing while connected, hollow and lit while the screen is online and can
+// be connected to. The dot starts 5 points in (room for the glow).
 @interface EDStatus : EDView
 @property(nonatomic, copy) NSString* text;
 @property(nonatomic) BOOL lit;
+@property(nonatomic) BOOL hollow;
 @property(nonatomic) CGFloat fontSize;
+@property(nonatomic, readonly) NSPoint dotCentre;
+@property(nonatomic, readonly) CGFloat ringDiameter;  // of the hollow dot, the line included
+@end
+
+// The ring that spreads from a hollow dot: a picture only, neither clicked nor read out. A view of its own, so
+// that the status need not be larger than its dot and word.
+@interface EDPing : NSView
+@property(nonatomic) CGFloat scale;    // of the ring, relative to the dot
+@property(nonatomic) CGFloat opacity;  // 0 = no ring
+// Centres the view on a dot of that diameter.
+- (void)placeAt:(NSPoint)centre diameter:(CGFloat)diameter;
 @end
 
 // Base of the clickable controls.
@@ -90,6 +103,8 @@ typedef NS_ENUM(NSInteger, EDButtonStyle) {
 // A vertical list that scrolls by itself; rows go into `canvas`, inset so that focus rings are not cut.
 @interface EDList : NSScrollView
 @property(nonatomic, readonly) EDView* canvas;
+// How far the canvas reaches beyond the rows on the left and right: 4 unless the rows draw further out.
+@property(nonatomic) CGFloat side;
 // Places the list so that its contents, `height` tall, start at the top left of `visible`.
 - (void)place:(NSRect)visible contentHeight:(CGFloat)height;
 @end

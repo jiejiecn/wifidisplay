@@ -387,6 +387,20 @@ TEST_F(Screens, TwoAtOnceAndNoThird) {
     EXPECT_EQ(request(kC).result, ConnectResult::LimitReached);
 }
 
+TEST_F(Screens, AnUnsavedAttemptCountsTowardsTheLimit) {
+    open();
+    pair("tv", kA);
+    const int tablet = pair("tablet", kB);
+    manager->disconnect(tablet);
+    EXPECT_EQ(manager->activeCount(), 1);
+    ASSERT_EQ(request(kC).result, ConnectResult::Started);  // still connecting
+    EXPECT_EQ(manager->screens().size(), 2u);
+    EXPECT_EQ(manager->activeCount(), kMaxConnections);
+    const int before = world.created;
+    EXPECT_EQ(manager->connect(tablet), ConnectResult::LimitReached);
+    EXPECT_EQ(world.created, before);
+}
+
 TEST_F(Screens, EveryScreenKeepsItsSlot) {
     open();
     const int a = pair("tv", kA), b = pair("tablet", kB);

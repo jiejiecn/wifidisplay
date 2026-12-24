@@ -2,6 +2,7 @@
 #include "mock_host_view_model.h"
 
 #include "driver_card.h"
+#include "screen_order.h"
 
 namespace ed::host {
 
@@ -41,7 +42,28 @@ MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(op
                  {L"DELL U2419H", L"1080 × 1920", -1080, -240, 1080, 1920, Kind::Physical},
                  {L"客厅电视", L"1920 × 1080", 2560, 0, 1920, 1080, Kind::Virtual1},
                  {L"书房平板", L"2560 × 1440", 4480, 0, 2560, 1440, Kind::Virtual2}};
+  } else if (options.state == L"online" || options.state == L"mixed" || options.state == L"offline") {
+    ScreenInfo projector = a, desktop = b;
+    projector.name = L"客厅投影仪";
+    projector.state = ScreenState::Disconnected;
+    projector.subtitle = L"已配对 · 上次连接 昨天 21:25";
+    desktop.name = L"DESKTOP-T00NS16";
+    desktop.subtitle = L"已配对 · 上次连接 刚刚";
+    // The saved order differs from the order shown, so that a screenshot shows the sorting.
+    screens_ = {projector, desktop};
+    if (options.state == L"online") {
+      seen_ = {desktop.id};
+    } else if (options.state == L"mixed") {
+      desktop.state = ScreenState::Connected;
+      desktop.subtitle = L"已配对 · 刚刚连接";
+      ScreenInfo tablet = b;
+      tablet.id = 3;
+      tablet.subtitle = L"已配对 · 上次连接 周一 20:10";
+      screens_ = {desktop, projector, tablet};
+      seen_ = {projector.id};
+    }
   }
+  updateReady();
 #ifdef _WIN32
   if (!options.driver.empty()) {
     DriverCardInput card;
@@ -86,6 +108,12 @@ MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(op
       dialog_.error = L"配对码不对，请再试一次";
     }
   }
+}
+
+void MockHostViewModel::updateReady() {
+  int active = 0;  // the demo has no attempts beside its list
+  for (const auto& s : screens_) active += s.state != ScreenState::Disconnected ? 1 : 0;
+  markReady(screens_, seen_, active, 2);
 }
 
 std::vector<OnlineDisplay> MockHostViewModel::onlineDisplays() const {
@@ -149,6 +177,7 @@ void MockHostViewModel::connect(int id) {
       e.error.clear();
       e.subtitle = L"已配对 · 刚刚连接";
     }
+  updateReady();
 }
 
 void MockHostViewModel::disconnect(int id) {
@@ -156,7 +185,9 @@ void MockHostViewModel::disconnect(int id) {
     if (e.id == id) {
       e.state = ScreenState::Disconnected;
       e.subtitle = L"已配对 · 上次连接 刚刚";
+      seen_.push_back(id);  // it stays in reach, so that the demo can connect to it again
     }
+  updateReady();
 }
 
 }  // namespace ed::host

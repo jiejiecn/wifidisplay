@@ -10,7 +10,7 @@ const wchar_t* const kLongError = L"这台屏幕没有回应，请确认它已�
 }  // namespace
 
 SceneViewModel::SceneViewModel(const MockOptions& mock, const SceneOptions& scene)
-    : MockHostViewModel(mock), scene_(scene), list_(MockHostViewModel::screens()) {
+    : MockHostViewModel(mock), list_(MockHostViewModel::screens()), scene_(scene) {
   for (const wchar_t* name : {L"会议室投影", L"前台看板"}) {
     if (scene.screens <= static_cast<int>(list_.size())) break;
     ScreenInfo c = list_.back();
@@ -18,6 +18,7 @@ SceneViewModel::SceneViewModel(const MockOptions& mock, const SceneOptions& scen
     c.name = name;
     c.typeLabel = L"安卓电视";
     c.state = ScreenState::Disconnected;
+    c.ready = false;
     list_.push_back(c);
   }
   if (scene.screens >= 0 && static_cast<size_t>(scene.screens) < list_.size())
@@ -30,11 +31,16 @@ SceneViewModel::SceneViewModel(const MockOptions& mock, const SceneOptions& scen
     const std::wstring& c = scene.screenCase;
     // With several screens only an error goes to all of them.
     if (i > 0 && c != L"error") continue;
-    if (c == L"disconnected" || c == L"needs-pairing" || c == L"error") {
+    if (c == L"online") {
+      s.state = ScreenState::Disconnected;
+      s.subtitle = L"已配对 · 上次连接 刚刚";
+      s.ready = true;
+    } else if (c == L"disconnected" || c == L"needs-pairing" || c == L"error") {
       s.state = ScreenState::Disconnected;
       s.subtitle = L"已配对 · 上次连接 刚刚";
       if (c == L"needs-pairing") {
         s.needsPairing = true;
+        s.ready = false;
         s.error = L"配对信息已经失效，请重新输入屏幕上的数字";
       }
       if (c == L"error") s.error = kLongError;

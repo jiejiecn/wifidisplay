@@ -11,7 +11,7 @@ namespace ed::host {
 
 struct SceneOptions {
   int screens = -1;           // 0..4; -1 = the mock's two
-  std::wstring screenCase;    // "disconnected", "needs-pairing", "reconnecting", "error"
+  std::wstring screenCase;    // "disconnected", "online", "needs-pairing", "reconnecting", "error"
   bool longName = false;
   bool removable = false;
   bool noNearby = false;
@@ -33,11 +33,13 @@ class SceneViewModel : public MockHostViewModel {
   PairDialogState pairDialog() const override;
   ConnectStatus connectStatus() const override;
 
+ protected:
+  std::vector<ScreenInfo> list_;  // tests change it
+
  private:
   void setState(int id, ScreenState state);
 
   SceneOptions scene_;
-  std::vector<ScreenInfo> list_;
 };
 
 }  // namespace ed::host

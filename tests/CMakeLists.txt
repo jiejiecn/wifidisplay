@@ -71,7 +71,7 @@ endif()
 # HostSession against a fake display on 127.0.0.1 (host-windows/core).
 if(WIN32 AND ED_BUILD_HOST AND TARGET ed_host_core)
   add_executable(ed_host_tests host/session_test.cpp host/settings_test.cpp host/screen_manager_test.cpp
-    host/pair_dialog_test.cpp host/tray_menu_test.cpp
+    host/pair_dialog_test.cpp host/tray_menu_test.cpp host/screen_order_test.cpp
     ${CMAKE_SOURCE_DIR}/host-windows/src/tray_menu.cpp
     ${CMAKE_SOURCE_DIR}/host-windows/src/autostart.cpp
     ${CMAKE_SOURCE_DIR}/host-windows/src/mock_host_view_model.cpp
@@ -104,8 +104,9 @@ endif()
 
 # macOS: the portable Host tests (the others drive the Win32 application) and the Mac core's own.
 if(APPLE AND ED_BUILD_HOST AND TARGET ed_host_core)
-  add_executable(ed_host_tests host/session_test.cpp host/screen_manager_test.cpp)
+  add_executable(ed_host_tests host/session_test.cpp host/screen_manager_test.cpp host/screen_order_test.cpp)
   ed_apply_defaults(ed_host_tests)
+  target_include_directories(ed_host_tests PRIVATE ${PROJECT_SOURCE_DIR}/host-windows/src)
   target_link_libraries(ed_host_tests PRIVATE ed::host_core ed::net GTest::gtest GTest::gtest_main)
   # Session tests measure frame rates with a real encoder: ctest -j runs nothing beside them.
   gtest_discover_tests(ed_host_tests TEST_FILTER "-Session.*")

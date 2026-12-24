@@ -15,8 +15,9 @@ using namespace ed::ui;
 
 namespace {
 constexpr UINT kRadarFrameMs = 30;  // about 32 frames a second with the usual timer resolution
-// The most one frame advances the sweep: after a stall or sleep it carries on instead of jumping.
-constexpr double kRadarMaxStepSeconds = 0.1;
+constexpr UINT kMotionFrameMs = 15;
+// The most one frame advances an animation: after a stall or sleep it carries on instead of jumping.
+constexpr double kMaxStepSeconds = 0.1;
 
 Window::Config makeConfig() {
   Window::Config c;
@@ -38,6 +39,11 @@ HostWindow::HostWindow(IHostViewModel& vm) : Window(makeConfig()), vm_(vm) {
   svc_.openSettings = [this] { openSettings(); };
   svc_.openScreen = [this](int id) { openScreen(id); };
   svc_.changed = [this] { onModelChanged(); };
+  svc_.pointer = [this]() -> std::optional<Point> {
+    if (current_ != PageId::Screens || hasOverlay() || !onScreen()) return std::nullopt;
+    return pointer();
+  };
+  svc_.canAnimate = [this] { return motionAllowed(); };
 
   auto addPage = [&](PageId id, std::unique_ptr<HostPage> p) {
     HostPage* raw = p.get();
@@ -57,6 +63,7 @@ void HostWindow::onModelChanged() {
   if (settings_) settings_->refresh();
   relayout();
   syncDialog();
+  syncMotion();
   invalidate();
 }
 
@@ -85,6 +92,7 @@ void HostWindow::showPage(PageId id) {
   vm_.setConnectPageVisible(id == PageId::Connect);
   pages_[static_cast<size_t>(id)]->refresh();
   relayout();
+  syncMotion();
   invalidate();
 }
 
@@ -123,7 +131,9 @@ void HostWindow::setPendingMbps(float mbps) {
 void HostWindow::onUserClose() {
   if (!tray_) return Window::onUserClose();
   // Nobody looks at 添加屏幕 in a hidden window.
-  if (tray_->hideWindow(hwnd())) vm_.setConnectPageVisible(false);
+  if (!tray_->hideWindow(hwnd())) return;
+  vm_.setConnectPageVisible(false);
+  onPointer(std::nullopt);  // a hidden window takes the new order at once
 }
 
 void HostWindow::open() {
@@ -131,6 +141,7 @@ void HostWindow::open() {
   ed::ui::TrayIcon::showWindow(hwnd());
   if (current_ == PageId::Connect) vm_.setConnectPageVisible(true);
   if (dialog_) SetFocus(hwnd());
+  onPointer(std::nullopt);
   invalidate();  // painting starts the sweep again
 }
 
@@ -152,7 +163,7 @@ void HostWindow::syncRadar() {
   const auto now = std::chrono::steady_clock::now();
   if (radarTimer_) {
     const double step = std::chrono::duration<double>(now - radarAt_).count();
-    radarSwept_ += std::min(step, kRadarMaxStepSeconds) * kRadarDegreesPerSecond;
+    radarSwept_ += std::min(step, kMaxStepSeconds) * kRadarDegreesPerSecond;
   } else {
     // A hidden or minimized window is not painted, so the tick is what notices it.
     radarTimer_ = setTimer(kRadarFrameMs, [this] {
@@ -171,6 +182,48 @@ void HostWindow::stopRadar() {
   radarTimer_ = 0;
 }
 
+void HostWindow::onPointer(std::optional<Point> at) {
+  pointer_ = at;
+  screensPage()->pointerMoved();
+  syncMotion();
+}
+
+bool HostWindow::motionAllowed() const { return current_ == PageId::Screens && onScreen() && animationsOn(); }
+
+void HostWindow::syncMotion() {
+  HostPage* page = screensPage();
+  if (!page || !page->moving()) return stopMotion();
+  if (!motionAllowed()) {
+    page->settle();
+    invalidate();
+    return stopMotion();
+  }
+  // Under a dialog it waits where it is; closing the dialog paints, which starts it again.
+  if (hasOverlay()) return stopMotion();
+  if (motionTimer_) return;
+  motionAt_ = std::chrono::steady_clock::now();
+  motionTimer_ = setTimer(kMotionFrameMs, [this] { tickMotion(); });
+}
+
+void HostWindow::tickMotion() {
+  HostPage* page = screensPage();
+  // A hidden or minimized window is not painted, so the tick is what notices it.
+  if (!motionAllowed() || hasOverlay()) return syncMotion();
+  const auto now = std::chrono::steady_clock::now();
+  const double step = std::chrono::duration<double>(now - motionAt_).count();
+  motionAt_ = now;
+  for (const Rect& area : page->movingAreas()) invalidate(area);
+  page->advance(std::min(step, kMaxStepSeconds));
+  for (const Rect& area : page->movingAreas()) invalidate(area);
+  if (!page->moving()) stopMotion();
+}
+
+void HostWindow::stopMotion() {
+  if (!motionTimer_) return;
+  killTimer(motionTimer_);
+  motionTimer_ = 0;
+}
+
 void HostWindow::layoutContent(const Rect& area) {
   for (auto* p : pages_) p->bounds = area;
 }
@@ -179,7 +232,10 @@ void HostWindow::paintBackground(Canvas& c) {
   Window::paintBackground(c);
   if (current_ == PageId::Screens) cosmos::drawArt(c, logicalSize(), cosmos::kOrbit);
   // Offscreen (--screenshot) is always the still picture.
-  if (c.bitmaps()) syncRadar();
+  if (c.bitmaps()) {
+    syncRadar();
+    syncMotion();
+  }
   if (current_ == PageId::Connect) drawRadar(c, logicalSize(), c.bitmaps() ? radarSwept_ : 0.0);
 }
 

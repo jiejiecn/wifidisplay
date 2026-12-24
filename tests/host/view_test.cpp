@@ -4,9 +4,11 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -486,6 +488,225 @@ void checkLayout(Widget& w) {
     }
     checkLayout(*shown[i]);
   }
+}
+
+// ------------------------------------------------------------------------------ 在线屏幕提示
+// The state line of every row and of the head, top to bottom.
+std::vector<cosmos::StatusLine*> linesInView(Widget& w) {
+  auto lines = all<cosmos::StatusLine>(w);
+  std::sort(lines.begin(), lines.end(), [](const auto* a, const auto* b) { return a->bounds.y < b->bounds.y; });
+  return lines;
+}
+std::vector<std::wstring> textsInView(Widget& w) {
+  std::vector<std::wstring> out;
+  for (const auto* line : linesInView(w)) out.push_back(line->text);
+  return out;
+}
+std::vector<Button*> buttonsInView(Widget& w, const std::wstring& text) {
+  auto found = buttons(w, text);
+  std::sort(found.begin(), found.end(), [](const auto* a, const auto* b) { return a->bounds.y < b->bounds.y; });
+  return found;
+}
+// The row of the screen with this name.
+Widget* rowOf(Widget& root, const std::wstring& name) {
+  Label* l = label(root, name);
+  return l ? l->parent() : nullptr;
+}
+
+// The window is never shown and the real pointer is not asked: what the rows depend on is set here.
+class MotionWindow : public RadarWindow {
+ public:
+  using RadarWindow::RadarWindow;
+  std::optional<Point> at;
+  // The pointer goes there, or out of the window.
+  void move(std::optional<Point> to) {
+    at = to;
+    if (to)
+      SendMessageW(hwnd(), WM_MOUSEMOVE, 0, 0);  // where pointer() says, not the message
+    else
+      SendMessageW(hwnd(), WM_MOUSELEAVE, 0, 0);
+  }
+
+ protected:
+  std::optional<Point> pointer() const override { return at; }
+};
+
+struct OnlineTest : ::testing::Test {
+  OnlineTest() : vm({.state = L"online"}), win(vm) {
+    EXPECT_TRUE(win.create(GetModuleHandleW(nullptr)));
+    vm.onChanged = [this] { win.onModelChanged(); };
+    // The projector is first as saved; nothing is ready yet.
+    for (auto& s : vm.list) s.ready = false;
+    win.onModelChanged();
+    win.run(300);  // any slide of the setup is over
+  }
+  void ready(std::size_t index, bool on = true) {
+    vm.list[index].ready = on;
+    win.onModelChanged();
+  }
+  float top(const std::wstring& name) { return rowOf(win.root(), name)->bounds.y; }
+  Point onRows() {
+    const Rect r = rowOf(win.root(), L"客厅投影仪")->bounds;
+    return {r.cx(), r.cy()};
+  }
+  const std::wstring projector = L"客厅投影仪", desktop = L"DESKTOP-T00NS16";
+  FakeViewModel vm;
+  MotionWindow win;
+};
+
+TEST_F(OnlineTest, AReadyScreenSaysSoAndHasTheFilledButton) {
+  EXPECT_EQ(textsInView(win.root()).at(0), L"没有连接屏幕");
+  for (const Button* b : buttons(win.root(), L"连接")) EXPECT_EQ(b->kind, ButtonKind::Default);
+  ready(1);
+  win.run(300);
+  const auto lines = linesInView(win.root());
+  ASSERT_EQ(lines.size(), 3u);
+  EXPECT_EQ(lines[0]->text, L"1 台屏幕在线，可以连接");
+  EXPECT_TRUE(lines[0]->hollow);
+  EXPECT_EQ(lines[1]->text, L"在线，可以直接连接");
+  EXPECT_TRUE(lines[1]->hollow);
+  EXPECT_FALSE(lines[2]->hollow);
+  const auto connect = buttonsInView(win.root(), L"连接");
+  ASSERT_EQ(connect.size(), 2u);
+  EXPECT_EQ(connect[0]->kind, ButtonKind::Primary);
+  EXPECT_EQ(connect[1]->kind, ButtonKind::Default);
+
+  vm.list[1].error = L"错误";
+  win.onModelChanged();
+  EXPECT_EQ(textsInView(win.root()).at(1), L"在线");
+
+  // Pairing anew stays the filled button, ready or not.
+  vm.list[0].needsPairing = true;
+  win.onModelChanged();
+  EXPECT_EQ(buttons(win.root(), L"配对").at(0)->kind, ButtonKind::Primary);
+}
+
+TEST_F(OnlineTest, AConnectedScreenHasTheHeadToItself) {
+  vm.list[0].state = ScreenState::Connected;
+  ready(1);
+  EXPECT_EQ(textsInView(win.root()).at(0), L"1 台屏幕已连接");
+  EXPECT_FALSE(linesInView(win.root()).at(0)->hollow);
+}
+
+TEST_F(OnlineTest, ReadyRowsGoFirstAndSlideThere) {
+  EXPECT_LT(top(projector), top(desktop));
+  const float from = top(desktop);
+  ready(1);
+  EXPECT_TRUE(win.motionRunning());
+  EXPECT_NEAR(top(desktop), from, 6.0f);  // still where it was
+  win.run(400);
+  EXPECT_LT(top(desktop), top(projector));
+  EXPECT_TRUE(win.motionRunning());  // the ring spreads on
+  const auto line = [this] { return linesInView(win.root()).at(1); };
+  EXPECT_GT(line()->ringScale, 1.0f);
+  win.run(6000);
+  EXPECT_FALSE(win.motionRunning());
+  EXPECT_EQ(line()->ringOpacity, 0.0f);
+}
+
+TEST_F(OnlineTest, RowsStayWhileThePointerIsOnThem) {
+  win.move(onRows());
+  ready(1);
+  win.run(300);
+  EXPECT_LT(top(projector), top(desktop));
+  EXPECT_EQ(linesInView(win.root()).at(2)->text, L"在线，可以直接连接");  // restyled where it is
+
+  // A screen that comes follows the others, ready or not.
+  ScreenInfo added = vm.list[1];
+  added.id = 3;
+  added.name = L"新屏幕";
+  vm.list.push_back(added);
+  win.onModelChanged();
+  EXPECT_GT(top(L"新屏幕"), top(desktop));
+
+  win.move(Point{5, 300});  // beside the list
+  win.run(400);
+  EXPECT_LT(top(desktop), top(projector));
+  EXPECT_LT(top(L"新屏幕"), top(projector));
+}
+
+TEST_F(OnlineTest, LeavingTheWindowSortsToo) {
+  win.move(onRows());
+  ready(1);
+  EXPECT_LT(top(projector), top(desktop));
+  win.move(std::nullopt);
+  win.run(400);
+  EXPECT_LT(top(desktop), top(projector));
+}
+
+TEST_F(OnlineTest, WithoutAnimationsRowsJumpAndNoTimerRuns) {
+  win.animations = false;
+  ready(1);
+  EXPECT_FALSE(win.motionRunning());
+  EXPECT_LT(top(desktop), top(projector));
+  EXPECT_EQ(linesInView(win.root()).at(1)->ringOpacity, 0.0f);
+}
+
+TEST_F(OnlineTest, AHiddenWindowTakesTheNewOrderAtOnce) {
+  win.move(onRows());
+  win.shown = false;
+  ready(1);
+  EXPECT_FALSE(win.motionRunning());
+  EXPECT_LT(top(desktop), top(projector));
+}
+
+TEST_F(OnlineTest, HidingEndsWhatMoves) {
+  ready(1);
+  ASSERT_TRUE(win.motionRunning());
+  win.shown = false;
+  win.run(100);  // no paint: the timer notices
+  EXPECT_FALSE(win.motionRunning());
+  const float settled = top(desktop);
+  win.shown = true;
+  win.onModelChanged();
+  EXPECT_EQ(top(desktop), settled);
+  EXPECT_FALSE(win.motionRunning());
+}
+
+TEST_F(OnlineTest, ADialogPausesTheRows) {
+  ready(1);
+  win.openSettings();
+  win.paint();
+  EXPECT_FALSE(win.motionRunning());
+  SendMessageW(win.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+  win.paint();
+  EXPECT_TRUE(win.motionRunning());
+}
+
+TEST_F(OnlineTest, ASlidingRowIsClickedWhereItIsDrawn) {
+  ready(1);
+  win.run(50);  // on the way
+  const auto connect = buttons(*rowOf(win.root(), desktop), L"连接");
+  ASSERT_EQ(connect.size(), 1u);
+  const float s = win.dpiScale();
+  const LPARAM where = MAKELPARAM(static_cast<int>(connect[0]->bounds.cx() * s),
+                                  static_cast<int>(connect[0]->bounds.cy() * s));
+  SendMessageW(win.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, where);
+  SendMessageW(win.hwnd(), WM_LBUTTONUP, 0, where);
+  EXPECT_EQ(vm.calls, std::vector<std::wstring>{L"connect 2"});
+}
+
+TEST(HostLayout, ReadyRowsWithTheDriverCardDoNotOverlap) {
+  const std::filesystem::path png = std::filesystem::temp_directory_path() / L"ed_host_ready_test.png";
+  for (const Size size : {Size{896, 560}, Size{853, 453}, Size{780, 416}, Size{768, 408}}) {
+    SCOPED_TRACE(testing::Message() << size.w << "x" << size.h);
+    FakeViewModel vm({.state = L"mixed", .driver = L"missing"});
+    for (auto& s : vm.list) {
+      s.state = ScreenState::Disconnected;
+      s.ready = true;
+    }
+    HostWindow win(vm);
+    win.setRenderSize(size.w, size.h);
+    ASSERT_TRUE(win.renderToPng(png.wstring()));
+    checkLayout(win.root());
+    // 4 free above and below each fill.
+    auto lines = linesInView(win.root());
+    ASSERT_EQ(lines.size(), 4u);
+    for (std::size_t i = 2; i < lines.size(); ++i)
+      EXPECT_GE(lines[i]->parent()->bounds.y - lines[i - 1]->parent()->bounds.bottom(), 1.0f);
+  }
+  std::error_code ignored;
+  std::filesystem::remove(png, ignored);
 }
 
 TEST(HostLayout, LongNamesAndManyScreensInAnySize) {

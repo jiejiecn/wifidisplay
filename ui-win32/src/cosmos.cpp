@@ -234,9 +234,17 @@ const wchar_t* CloseButton::cursor() const { return IDC_HAND; }
 
 void StatusLine::paintSelf(Canvas& c) {
   const Point dot{bounds.x + 3.5f, bounds.cy() + 0.5f};
-  if (on) c.fillRadial(bounds.inset(-8), dot, 10, 10, lit.withAlpha(0.45f), 1.0f);
-  c.fillEllipse(dot, 3.5f, 3.5f, on ? lit : busy ? theme::warn : theme::dim);
-  c.text(text, bounds.inset(14, 0, 0, 0), cut(ts(12, on ? lit : hint)));
+  if (hollow) {
+    c.strokeEllipse(dot, 3.6f, 3.6f, lit, 1.8f);  // 9 across with the line
+    if (ringOpacity > 0.0f) {
+      const float r = 4.0f * ringScale;
+      c.strokeEllipse(dot, r, r, lit.withAlpha(ringOpacity), ringScale);
+    }
+  } else {
+    if (on) c.fillRadial(bounds.inset(-8), dot, 10, 10, lit.withAlpha(0.45f), 1.0f);
+    c.fillEllipse(dot, 3.5f, 3.5f, on ? lit : busy ? theme::warn : theme::dim);
+  }
+  c.text(text, bounds.inset(14, 0, 0, 0), cut(ts(12, on || hollow ? lit : hint)));
 }
 
 HeadBar::HeadBar(Icon deviceIcon, Callback openSettings) : icon(deviceIcon) {
