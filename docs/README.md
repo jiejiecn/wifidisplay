@@ -1,5 +1,6 @@
 # 项目文档
 
+- [构建、测试与发布](build-and-release.md)：各平台构建、macOS 授权与发布流程。
 - [需求与支持范围](01-requirements.md)：支持的平台、使用场景和非目标。
 - [系统架构](02-architecture.md)：模块职责、界面和平台实现。
 - [协议规范](03-protocol.md)：发现、配对、控制通道和视频封包。
