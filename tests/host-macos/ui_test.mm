@@ -6,9 +6,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
+#import "app_settings_dialog.h"
 #import "host_window.h"
 #import "pair_dialog.h"
 #include "mock_scene.h"
@@ -37,6 +39,12 @@ class Recorder : public SceneViewModel {
   bool addressNeedsCode = false;
   bool silentAboutCodes = false;  // the dialog stays as it is after a code
   bool closeOnCode = false;       // the dialog is closed from inside submitCode
+  std::optional<bool> offered;    // replaces whether 低延迟模式 is offered
+  bool lowLatencyAvailable() const override { return offered ? *offered : SceneViewModel::lowLatencyAvailable(); }
+  void setLowLatency(bool on) override {
+    calls.push_back(on ? "low latency on" : "low latency off");
+    SceneViewModel::setLowLatency(on);
+  }
 
   void updateScreen(const ScreenInfo& s) override {
     calls.push_back("update " + std::to_string(s.id));
@@ -99,6 +107,10 @@ class Ui : public testing::Test {
     if (vm) vm->onChanged = nullptr;
     vm = std::make_unique<Recorder>(options, scene);
     win = [[EDHostWindow alloc] initWithViewModel:vm.get()];
+    // Not wherever this computer's pointer happens to be.
+    win.pointerLocation = ^NSPoint {
+      return NSMakePoint(-100, -100);
+    };
     EDHostWindow* w = win;
     vm->onChanged = [w] { [w modelChanged]; };
     layout();
@@ -235,11 +247,19 @@ class Ui : public testing::Test {
     ASSERT_NE(dialog(), nil);
     ASSERT_EQ(win.window.firstResponder, dialog());
   }
-  // Nothing of the page lies on something else or outside the window.
-  void expectTidy(const char* what) {
+  EDAppSettingsDialog* settingsDialog() {
+    auto found = all<EDAppSettingsDialog>();
+    return found.empty() ? nil : found[0];
+  }
+  static bool isWhyOverItsLine(NSView* why, NSView* line) {
+    return [why isKindOfClass:NSClassFromString(@"EDWhy")] &&
+           [line.accessibilityValue isEqual:@"画面延迟更低，可能更耗电"];
+  }
+  // Nothing of the page, or of `root`, lies on something else or outside the window.
+  void expectTidy(const char* what, NSView* root = nil) {
     std::vector<NSView*> found;
     for (NSString* name in @[ @"EDLabel", @"EDStatus", @"EDControl" ])
-      collect(win.window.contentView, NSClassFromString(name), found);
+      collect(root ?: win.window.contentView, NSClassFromString(name), found);
     layout();
     std::vector<std::pair<NSRect, NSView*>> boxes;
     for (NSView* v : found) {
@@ -253,6 +273,9 @@ class Ui : public testing::Test {
     }
     for (size_t i = 0; i < boxes.size(); ++i)
       for (size_t k = i + 1; k < boxes.size(); ++k) {
+        // The 22 points to hit of the ! icon reach over the line under its row's name, as in the mockup.
+        if (isWhyOverItsLine(boxes[i].second, boxes[k].second) || isWhyOverItsLine(boxes[k].second, boxes[i].second))
+          continue;
         const NSRect both = NSIntersectionRect(boxes[i].first, boxes[k].first);
         EXPECT_TRUE(both.size.width < 1 || both.size.height < 1)
             << what << ": " << NSStringFromRect(boxes[i].first).UTF8String << " "
@@ -268,7 +291,7 @@ class Ui : public testing::Test {
 TEST_F(Ui, Navigation) {
   open();
   NSArray<NSString*>* classes =
-      @[ @"EDScreensPage", @"EDArrangePage", @"EDConnectPage", @"EDAboutPage", @"EDSettingsPage" ];
+      @[ @"EDScreensPage", @"EDArrangePage", @"EDConnectPage", @"EDSettingsPage" ];
   const auto expectPage = [&](PageId page) {
     EXPECT_EQ(win.page, page);
     for (NSUInteger i = 0; i < classes.count; ++i)
@@ -284,9 +307,12 @@ TEST_F(Ui, Navigation) {
   press(@"添加屏幕");
   expectPage(PageId::Connect);
   press(@"返回");
-  press(@"关于");
-  expectPage(PageId::About);
+  press(@"设置");
+  ASSERT_NE(settingsDialog(), nil);
+  EXPECT_TRUE(shows(@"无线扩展屏"));
+  expectPage(PageId::Screens);  // over the page
   escape();
+  EXPECT_EQ(settingsDialog(), nil);
   expectPage(PageId::Screens);
   press(@"“书房平板”的画面设置");
   expectPage(PageId::Settings);
@@ -295,8 +321,8 @@ TEST_F(Ui, Navigation) {
   expectPage(PageId::Screens);
   escape();  // nowhere further back
   expectPage(PageId::Screens);
-  [named<EDButton>(@"关于") accessibilityPerformPress];  // returns NO for a button that did act
-  expectPage(PageId::About);
+  [named<EDButton>(@"设置") accessibilityPerformPress];  // returns NO for a button that did act
+  EXPECT_NE(settingsDialog(), nil);
 }
 
 TEST_F(Ui, HomeForEveryNumberOfScreens) {
@@ -371,8 +397,14 @@ TEST_F(Ui, NothingOverlaps) {
   expectTidy("address");
   [win showPage:PageId::Arrange];
   expectTidy("arrange");
-  [win showPage:PageId::About];
-  expectTidy("about");
+  for (const wchar_t* low : {L"none", L"off"}) {
+    MockOptions mock;
+    mock.lowLatency = low;
+    open(mock);
+    [win openAppSettings];
+    ASSERT_NE(settingsDialog(), nil);
+    expectTidy("app settings", settingsDialog());
+  }
 }
 
 TEST_F(Ui, LongNamesKeepTheButtons) {
@@ -436,8 +468,9 @@ TEST_F(Ui, TheTopBarUnderTheTitleBar) {
   const NSPoint onClose = centre(close);
   EXPECT_DOUBLE_EQ(onClose.y, 560 - 28);
   EXPECT_EQ(hit(onClose), close);
-  EDButton* about = named<EDButton>(@"关于");
-  EXPECT_EQ(hit(centre(about)), about);
+  EDButton* settings = named<EDButton>(@"设置");
+  EXPECT_EQ(hit(centre(settings)), settings);
+  EXPECT_TRUE(NSEqualRects(settings.frame, NSMakeRect(768, 11, 82, 34)));
   for (CGFloat x : {300.0, 500.0, 700.0})
     EXPECT_FALSE([hit(NSMakePoint(x, 560 - 28)) isKindOfClass:NSControl.class]) << x;
 }
@@ -743,11 +776,11 @@ TEST_F(Ui, PastedCodes) {
 TEST_F(Ui, TheDialogCoversTheWindowAndCloses) {
   open();
   openConnect();
-  const NSPoint about = centre(named<EDButton>(@"关于"));
+  const NSPoint settings = centre(named<EDButton>(@"设置"));
   const NSPoint card = centre(named<EDControl>(@"配对“会议室投影”"));
   openDialog();
-  EXPECT_EQ(named<EDButton>(@"关于"), nil);
-  EXPECT_FALSE([hit(about) isKindOfClass:NSButton.class]);
+  EXPECT_EQ(named<EDButton>(@"设置"), nil);
+  EXPECT_FALSE([hit(settings) isKindOfClass:NSButton.class]);
   EXPECT_TRUE([hit(card) isDescendantOf:dialog()]);
   escape();
   EXPECT_EQ(dialog(), nil);
@@ -761,8 +794,8 @@ TEST_F(Ui, TheDialogCoversTheWindowAndCloses) {
   [named<EDButton>(@"返回", dialog()) accessibilityPerformPress];
   EXPECT_EQ(dialog(), nil);
   EXPECT_EQ(win.page, PageId::Connect);
-  press(@"关于");  // the window is free again
-  EXPECT_EQ(win.page, PageId::About);
+  press(@"设置");  // the window is free again
+  EXPECT_NE(settingsDialog(), nil);
 }
 
 // What VoiceOver can reach below an element.
@@ -795,7 +828,7 @@ TEST_F(Ui, TheDialogIsModalForAccessibilityAndTab) {
   };
   const size_t before = tree().size();
   const auto behind = labels();
-  ASSERT_NE(std::find(behind.begin(), behind.end(), "关于"), behind.end());
+  ASSERT_NE(std::find(behind.begin(), behind.end(), "设置"), behind.end());
 
   press(@"配对“会议室投影”");
   ASSERT_NE(dialog(), nil);
@@ -890,7 +923,7 @@ TEST_F(Ui, TheCodeDialogTakesTheKeyboardFromTheAddressField) {
 
 TEST_F(Ui, AutostartAsksTheViewModel) {
   open();
-  press(@"关于");
+  press(@"设置");
   EDToggle* toggle = named<EDToggle>(@"开机自动启动");
   click(toggle);
   EXPECT_TRUE(toggle.on);
@@ -932,6 +965,445 @@ TEST_F(Ui, Closing) {
   [[win.window standardWindowButton:NSWindowCloseButton] performClick:nil];
   EXPECT_EQ(hidden, 1);
   EXPECT_EQ(closed, 1);
+}
+
+// ------------------------------------------------------------------ 设置
+class AppSettings : public Ui {
+ protected:
+  void openWith(const wchar_t* lowLatency, bool keyboard = true) {
+    MockOptions options;
+    options.lowLatency = lowLatency;
+    open(options);
+    [win openAppSettings];
+    ASSERT_NE(settingsDialog(), nil);
+    setKeyboard(keyboard);
+    pointerAt(NSMakePoint(-100, -100));
+  }
+  // Where the pointer is, in window coordinates, whatever this computer's says.
+  void pointerAt(NSPoint at) {
+    settingsDialog().pointerLocation = ^NSPoint {
+      return at;
+    };
+  }
+  // 系统设置「键盘导航」, whatever this computer's says.
+  void setKeyboard(bool on) {
+    const BOOL value = on;
+    settingsDialog().keyboardNavigation = ^BOOL {
+      return value;
+    };
+  }
+  EDControl* why() {
+    const auto found = ofClass(@"EDWhy");
+    return found.empty() ? nil : static_cast<EDControl*>(found[0]);
+  }
+  NSEvent* crossing(NSEventType type, NSPoint at) {
+    return [NSEvent enterExitEventWithType:type
+                                  location:at
+                             modifierFlags:0
+                                 timestamp:0
+                              windowNumber:win.window.windowNumber
+                                   context:nil
+                               eventNumber:0
+                            trackingNumber:0
+                                  userData:nullptr];
+  }
+  void enterWhy() {
+    pointerAt(centre(why()));
+    [why() mouseEntered:crossing(NSEventTypeMouseEntered, centre(why()))];
+  }
+  void leaveWhy() {
+    pointerAt(NSZeroPoint);
+    [why() mouseExited:crossing(NSEventTypeMouseExited, NSZeroPoint)];
+  }
+  void dwell() { [settingsDialog().tipTimer fire]; }
+  bool tip() { return settingsDialog().tipShown; }
+  void tab() { key(@"\t", 48); }
+  void backTab() { key(@"\x19", 48, NSEventModifierFlagShift); }
+  NSResponder* focus() { return win.window.firstResponder; }
+  std::vector<NSResponder*> stops() {
+    std::vector<NSResponder*> out{named<EDToggle>(@"开机自动启动")};
+    if (why()) {
+      out.push_back(why());
+      out.push_back(named<EDToggle>(@"低延迟模式"));
+    }
+    out.push_back(named<EDControl>(@"关闭"));
+    out.push_back(named<EDButton>(@"完成"));
+    return out;
+  }
+};
+
+TEST_F(AppSettings, TwoHeights) {
+  for (const wchar_t* low : {L"", L"none"}) {
+    openWith(low);
+    EXPECT_TRUE(NSEqualRects(settingsDialog().panel, NSMakeRect(218, 108, 460, 344)));
+    EXPECT_EQ(named<EDToggle>(@"低延迟模式"), nil);
+    EXPECT_EQ(why(), nil);
+    EXPECT_FALSE(shows(@"画面"));
+  }
+  openWith(L"off");
+  EXPECT_TRUE(NSEqualRects(settingsDialog().panel, NSMakeRect(218, 68, 460, 424)));
+  EXPECT_TRUE(shows(@"画面"));
+  EXPECT_NE(why(), nil);
+  EXPECT_FALSE(named<EDToggle>(@"低延迟模式").on);
+  EXPECT_FALSE(tip());
+}
+
+TEST_F(AppSettings, TheGroupStaysAsItWasWhenOpened) {
+  openWith(L"none");
+  vm->offered = true;
+  [win modelChanged];
+  EXPECT_EQ(named<EDToggle>(@"低延迟模式"), nil);
+  press(@"完成");
+  [win openAppSettings];
+  ASSERT_NE(named<EDToggle>(@"低延迟模式"), nil);
+  vm->offered = false;
+  [win modelChanged];
+  EXPECT_NE(named<EDToggle>(@"低延迟模式"), nil);
+  EXPECT_EQ(NSHeight(settingsDialog().panel), 424);
+  press(@"关闭");
+  [win openAppSettings];
+  EXPECT_EQ(named<EDToggle>(@"低延迟模式"), nil);
+}
+
+TEST_F(AppSettings, TheSwitchWritesAndFollowsTheViewModel) {
+  openWith(L"off");
+  EDToggle* toggle = named<EDToggle>(@"低延迟模式");
+  EXPECT_TRUE([toggle.accessibilityHelp isEqual:@"画面延迟更低，可能更耗电"]);
+  click(toggle);
+  EXPECT_TRUE(toggle.on);
+  click(toggle);
+  EXPECT_FALSE(toggle.on);
+  EXPECT_EQ(vm->calls, (std::vector<std::string>{"low latency on", "low latency off"}));
+  vm->SceneViewModel::setLowLatency(true);
+  [win modelChanged];
+  EXPECT_TRUE(toggle.on);
+}
+
+TEST_F(AppSettings, TheBubbleAfterThePointerStayed) {
+  openWith(L"off");
+  EXPECT_TRUE([why().accessibilityLabel containsString:@"专门针对 Intel 显卡"]);
+  EXPECT_TRUE([why().accessibilityLabel containsString:@"用其他显卡或软件编码时不起作用。"]);
+  enterWhy();
+  EXPECT_FALSE(tip());
+  ASSERT_NE(settingsDialog().tipTimer, nil);
+  EXPECT_NEAR(settingsDialog().tipTimer.fireDate.timeIntervalSinceNow, 0.3, 0.1);
+  dwell();
+  EXPECT_TRUE(tip());
+  leaveWhy();
+  EXPECT_FALSE(tip());
+  // Leaving early cancels it.
+  enterWhy();
+  NSTimer* pending = settingsDialog().tipTimer;
+  leaveWhy();
+  EXPECT_FALSE(pending.valid);
+  EXPECT_FALSE(tip());
+  // A click shows it at once, without taking the keyboard.
+  enterWhy();
+  click(why());
+  EXPECT_TRUE(tip());
+  EXPECT_EQ(focus(), settingsDialog());
+  leaveWhy();
+  EXPECT_FALSE(tip());
+}
+
+TEST_F(AppSettings, AClickUnderAPointerThatNeverEntered) {
+  openWith(L"off");
+  [why() performClick:nil];  // the keyboard, VoiceOver: the pointer is elsewhere
+  EXPECT_FALSE(tip());
+  pointerAt(centre(why()));  // opened by ⌘, under the pointer: no enter event
+  click(why());
+  EXPECT_TRUE(tip());
+  leaveWhy();
+  EXPECT_FALSE(tip());
+}
+
+TEST_F(AppSettings, OpenedUnderThePointer) {
+  openWith(L"off");
+  const NSPoint icon = centre(why());
+  press(@"完成");
+  win.pointerLocation = ^NSPoint {
+    return icon;
+  };
+  [win openAppSettings];
+  EXPECT_FALSE(tip());
+  ASSERT_NE(settingsDialog().tipTimer, nil);
+  dwell();
+  EXPECT_TRUE(tip());
+  escape();
+  EXPECT_FALSE(tip());
+  [why() updateTrackingAreas];
+  EXPECT_EQ(settingsDialog().tipTimer, nil);
+  EXPECT_FALSE(tip());
+}
+
+TEST_F(AppSettings, TheScreenShownGoingAwayClosesIt) {
+  open();
+  openSettings();
+  [win openAppSettings];
+  [win modelChanged];
+  EXPECT_NE(settingsDialog(), nil);  // the page stays
+  vm->SceneViewModel::remove(1);
+  [win modelChanged];
+  EXPECT_EQ(win.page, PageId::Screens);
+  EXPECT_EQ(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, EscFromTheWindowItself) {
+  openWith(L"off");
+  [win showLowLatencyTip];
+  [win.window makeFirstResponder:nil];
+  escape();
+  EXPECT_FALSE(tip());
+  ASSERT_NE(settingsDialog(), nil);
+  [win.window makeFirstResponder:nil];
+  escape();
+  EXPECT_EQ(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, EscClosesTheBubbleFirst) {
+  openWith(L"off");
+  enterWhy();
+  dwell();
+  escape();
+  EXPECT_FALSE(tip());
+  ASSERT_NE(settingsDialog(), nil);
+  EXPECT_EQ(settingsDialog().tipTimer, nil);
+  escape();
+  EXPECT_EQ(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, TheBubbleEndsWithTheWindowsActivation) {
+  openWith(L"off");
+  enterWhy();
+  NSTimer* pending = settingsDialog().tipTimer;
+  [win windowDidResignKey:[NSNotification notificationWithName:NSWindowDidResignKeyNotification object:win.window]];
+  EXPECT_FALSE(pending.valid);
+  ASSERT_TRUE([win.window makeFirstResponder:why()]);
+  EXPECT_TRUE(tip());
+  [win windowDidResignKey:[NSNotification notificationWithName:NSWindowDidResignKeyNotification object:win.window]];
+  EXPECT_FALSE(tip());
+  [win windowDidBecomeKey:[NSNotification notificationWithName:NSWindowDidBecomeKeyNotification object:win.window]];
+  EXPECT_FALSE(tip());
+  // Closing the dialog cancels what is pending.
+  enterWhy();
+  pending = settingsDialog().tipTimer;
+  press(@"完成");
+  EXPECT_FALSE(pending.valid);
+}
+
+TEST_F(AppSettings, TheBubbleOfTheKeyboardFocus) {
+  openWith(L"off");
+  tab();
+  EXPECT_FALSE(tip());
+  tab();
+  ASSERT_EQ(focus(), why());
+  EXPECT_TRUE(tip());  // at once
+  enterWhy();
+  leaveWhy();
+  EXPECT_TRUE(tip());
+  escape();
+  EXPECT_FALSE(tip());
+  ASSERT_NE(settingsDialog(), nil);
+  tab();
+  backTab();
+  EXPECT_TRUE(tip());  // focused again
+  tab();
+  EXPECT_FALSE(tip());
+}
+
+TEST_F(AppSettings, TheBubbleStaysInsideTheWindow) {
+  openWith(L"tip");
+  EXPECT_TRUE(named<EDToggle>(@"低延迟模式").on);
+  [win showLowLatencyTip];
+  ASSERT_TRUE(tip());
+  NSView* bubble = ofClass(@"EDTip").at(0);
+  // The view has room for the shadow around the bubble itself.
+  const NSRect r = [bubble convertRect:NSInsetRect(bubble.bounds, 40, 40) toView:nil];
+  EXPECT_EQ(NSWidth(r), 250);
+  EXPECT_TRUE(NSContainsRect(NSMakeRect(0, 0, 896, 560), r));
+  NSView* toggle = named<EDToggle>(@"低延迟模式");
+  EXPECT_FALSE(NSIntersectsRect(r, [toggle convertRect:toggle.bounds toView:nil]));
+  EXPECT_EQ([bubble hitTest:bubble.frame.origin], nil);
+}
+
+TEST_F(AppSettings, TabGoesRoundInside) {
+  for (const wchar_t* low : {L"off", L"none"}) {
+    openWith(low);
+    EXPECT_EQ(focus(), settingsDialog());  // no ring at first
+    const auto order = stops();
+    for (size_t i = 0; i <= order.size(); ++i) {
+      tab();
+      EXPECT_EQ(focus(), order[i % order.size()]) << i;
+    }
+    for (size_t i = order.size(); i-- > 0;) {
+      backTab();
+      EXPECT_EQ(focus(), order[i]) << i;
+    }
+  }
+}
+
+TEST_F(AppSettings, SpaceAndReturnPress) {
+  openWith(L"off");
+  tab();
+  key(@" ", 49);
+  tab();
+  tab();
+  enter();
+  EXPECT_EQ(vm->calls, (std::vector<std::string>{"autostart on", "low latency on"}));
+  tab();
+  enter();  // ✕
+  EXPECT_EQ(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, WithoutKeyboardNavigationTheDialogKeepsTheFocus) {
+  openWith(L"off", false);
+  tab();
+  EXPECT_EQ(focus(), settingsDialog());
+  backTab();
+  EXPECT_EQ(focus(), settingsDialog());
+  EXPECT_FALSE(named<EDButton>(@"完成").acceptsFirstResponder);
+  escape();
+  EXPECT_EQ(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, AMousePressTakesTheFocusRingAway) {
+  openWith(L"off");
+  tab();
+  ASSERT_EQ(focus(), named<EDToggle>(@"开机自动启动"));
+  const NSRect panel = settingsDialog().panel;
+  const NSPoint blank = [settingsDialog() convertPoint:NSMakePoint(NSMidX(panel) + 80, NSMinY(panel) + 24) toView:nil];
+  ASSERT_TRUE([hit(blank) isDescendantOf:settingsDialog()]);
+  ASSERT_FALSE([hit(blank) isKindOfClass:NSControl.class]);
+  // As the window hands it on; not sendEvent:, which might bring the window up.
+  [win noteEvent:mouse(NSEventTypeLeftMouseDown, blank)];
+  EXPECT_EQ(focus(), settingsDialog());
+}
+
+TEST_F(AppSettings, DraggingTheDialogDoesNotMoveTheWindow) {
+  openWith(L"off");
+  std::vector<NSView*> views;
+  collect(settingsDialog(), NSView.class, views);
+  ASSERT_GT(views.size(), 10u);
+  for (NSView* v : views)
+    // Those of this program (not what AppKit may put inside a button). The bubble is not hit at all.
+    if (([v isKindOfClass:EDView.class] || [v isKindOfClass:EDControl.class]) &&
+        ![v isKindOfClass:NSClassFromString(@"EDTip")]) {
+      EXPECT_FALSE(v.mouseDownCanMoveWindow) << v.description.UTF8String;
+    }
+}
+
+TEST_F(AppSettings, AConnectionThatSucceededClosesItOnlyWhenThePageChanges) {
+  openWith(L"off");
+  [win followPage:PageId::Screens];  // already there
+  EXPECT_NE(settingsDialog(), nil);
+  EXPECT_EQ(focus(), settingsDialog());
+  [win showPage:PageId::Connect];
+  [win openAppSettings];
+  [win followPage:PageId::Screens];
+  EXPECT_EQ(settingsDialog(), nil);
+  EXPECT_EQ(win.page, PageId::Screens);
+}
+
+TEST_F(AppSettings, NothingBehindCanBeReached) {
+  open();
+  const NSPoint settings = centre(named<EDButton>(@"设置"));
+  const NSPoint add = centre(named<EDButton>(@"添加屏幕"));
+  press(@"设置");
+  EXPECT_TRUE([hit(settings) isDescendantOf:settingsDialog()]);
+  EXPECT_TRUE([hit(add) isDescendantOf:settingsDialog()]);
+  NSButton* close = [win.window standardWindowButton:NSWindowCloseButton];
+  EXPECT_EQ(hit(centre(close)), close);
+  std::vector<id> tree;
+  for (id top in NSAccessibilityUnignoredChildren(@[ win.window.contentView ])) {
+    tree.push_back(top);
+    reachable(top, tree);
+  }
+  size_t done = 0;
+  for (id e : tree) {
+    NSString* label = [e respondsToSelector:@selector(accessibilityTitle)] ? [e accessibilityTitle] : nil;
+    EXPECT_FALSE([label isEqual:@"添加屏幕"]);
+    done += [label isEqual:@"完成"] ? 1 : 0;
+  }
+  EXPECT_GT(done, 0u);
+}
+
+TEST_F(AppSettings, TheFocusGoesBack) {
+  open();
+  EDButton* settings = named<EDButton>(@"设置");
+  settings.focusable = ^BOOL {
+    return YES;
+  };
+  ASSERT_TRUE([win.window makeFirstResponder:settings]);
+  [settings performClick:nil];
+  EXPECT_EQ(win.window.firstResponder, settingsDialog());
+  escape();
+  EXPECT_EQ(win.window.firstResponder, settings);
+  // Not to a control that cannot be used any more.
+  [win openAppSettings];
+  settings.enabled = NO;
+  escape();
+  EXPECT_NE(win.window.firstResponder, settings);
+}
+
+TEST_F(AppSettings, TheCodeDialogClosesItAndShutsItOut) {
+  openWith(L"off");
+  vm->activateNearby(L"1");
+  [win modelChanged];
+  ASSERT_NE(dialog(), nil);
+  EXPECT_EQ(settingsDialog(), nil);
+  EXPECT_EQ(named<EDButton>(@"设置"), nil);
+  NSMenuItem* item = [EDHostWindow appSettingsMenuItem];
+  EXPECT_FALSE([win validateMenuItem:item]);
+  [win showAppSettings:item];
+  [win openAppSettings];
+  EXPECT_EQ(settingsDialog(), nil);
+  EXPECT_EQ(win.window.firstResponder, dialog());
+  escape();
+  EXPECT_TRUE([win validateMenuItem:item]);
+}
+
+TEST_F(AppSettings, AJumpClosesItAndShowingTheWindowDoesNot) {
+  openWith(L"off");
+  [win modelChanged];
+  EXPECT_NE(settingsDialog(), nil);
+  [win showPage:PageId::Connect];  // as the menu bar and a notification do
+  EXPECT_EQ(settingsDialog(), nil);
+  EXPECT_EQ(win.page, PageId::Connect);
+  // 打开主界面 is -open alone, which the hidden window of a test must not call: nothing else closes it.
+  [win openAppSettings];
+  win.hidesOnClose = YES;
+  [[win.window standardWindowButton:NSWindowCloseButton] performClick:nil];
+  EXPECT_NE(settingsDialog(), nil);
+}
+
+TEST_F(AppSettings, CommandComma) {
+  open();
+  __block int shown = 0;
+  win.bringToFront = ^{
+    ++shown;
+  };
+  NSMenuItem* item = [EDHostWindow appSettingsMenuItem];
+  EXPECT_TRUE([item.title isEqual:@"设置…"]);
+  item.target = win;
+  NSMenu* menu = [NSMenu new];
+  [menu addItem:item];
+  NSEvent* comma = [NSEvent keyEventWithType:NSEventTypeKeyDown
+                                    location:NSZeroPoint
+                               modifierFlags:NSEventModifierFlagCommand
+                                   timestamp:0
+                                windowNumber:0
+                                     context:nil
+                                  characters:@","
+                 charactersIgnoringModifiers:@","
+                                   isARepeat:NO
+                                     keyCode:43];
+  EXPECT_TRUE([menu performKeyEquivalent:comma]);
+  EXPECT_EQ(shown, 1);  // the window of a test is hidden
+  EDAppSettingsDialog* first = settingsDialog();
+  ASSERT_NE(first, nil);
+  [menu performKeyEquivalent:comma];
+  EXPECT_EQ(settingsDialog(), first);  // no change
+  EXPECT_EQ(all<EDAppSettingsDialog>().size(), 1u);
 }
 
 // ------------------------------------------------------------------ 在线屏幕提示

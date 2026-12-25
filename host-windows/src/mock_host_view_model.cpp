@@ -7,6 +7,12 @@
 namespace ed::host {
 
 MockHostViewModel::MockHostViewModel(const MockOptions& options) : allNearby_(options.allNearby) {
+#ifdef _WIN32
+  lowLatencyAvailable_ = options.lowLatency != L"none";
+#else
+  lowLatencyAvailable_ = !options.lowLatency.empty() && options.lowLatency != L"none";
+#endif
+  lowLatency_ = options.lowLatency == L"on" || options.lowLatency == L"tip";
   ScreenInfo a;
   a.id = 1;
   a.name = L"客厅电视";

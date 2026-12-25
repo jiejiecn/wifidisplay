@@ -21,6 +21,10 @@ struct GpuInfo {
 // MFTs, so a call can take some hundred milliseconds.
 std::vector<GpuInfo> enumerateGpus();
 
+// Whether this computer offers the low latency mode (section 3.5). Windows: it has an Intel GPU, whether or not
+// that one can encode. macOS: false until verified on an Intel Mac (ADR-009). Probes no encoder; any thread.
+bool lowLatencyOffered();
+
 // DXGI description of the adapter that should render the virtual screens: the first one with a hardware
 // H.264 encoder, else L"default". For `ed-driver-setup install --gpu`. Probes like enumerateGpus().
 std::wstring preferredRenderGpu();

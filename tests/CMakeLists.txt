@@ -62,9 +62,11 @@ gtest_discover_tests(ed_util_tests)
 
 # Shared UI toolkit: parts that need no window.
 if(TARGET ed_ui)
-  add_executable(ed_ui_tests ui/app_icon_test.cpp ui/tray_menu_test.cpp ui/window_close_test.cpp ui/overlay_test.cpp ui/canvas_test.cpp)
+  add_executable(ed_ui_tests ui/app_icon_test.cpp ui/tray_menu_test.cpp ui/window_close_test.cpp ui/overlay_test.cpp ui/canvas_test.cpp
+    ui/accessibility_test.cpp)
   ed_apply_defaults(ed_ui_tests WIN7)
-  target_link_libraries(ed_ui_tests PRIVATE ed::ui GTest::gtest GTest::gtest_main)
+  target_include_directories(ed_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/ui-win32/src)
+  target_link_libraries(ed_ui_tests PRIVATE ed::ui ole32 oleaut32 GTest::gtest GTest::gtest_main)
   gtest_discover_tests(ed_ui_tests)
 endif()
 

@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ExtendedDisplay
-  VERSION 0.2.9
+  VERSION 0.2.10
   DESCRIPTION "Wireless extended display: Host (Win10/11, macOS 13+) + Display (Win7~11 / Android 11+)"
   LANGUAGES CXX)
 set(ED_VERSION_SUFFIX "")

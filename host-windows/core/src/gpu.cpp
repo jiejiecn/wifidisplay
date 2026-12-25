@@ -71,6 +71,19 @@ std::vector<ProbedGpu> probeGpus() {
     return gpus;
 }
 
+bool lowLatencyOffered() {
+    ComPtr<IDXGIFactory1> factory;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
+    for (UINT i = 0;; ++i) {
+        ComPtr<IDXGIAdapter1> adapter;
+        if (factory->EnumAdapters1(i, &adapter) != S_OK) return false;
+        DXGI_ADAPTER_DESC1 desc{};
+        if (SUCCEEDED(adapter->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) &&
+            codec::vendorFromPciId(desc.VendorId) == codec::GpuVendor::Intel)
+            return true;
+    }
+}
+
 std::vector<GpuInfo> enumerateGpus() {
     std::vector<GpuInfo> result;
     for (ProbedGpu& gpu : probeGpus()) result.push_back(std::move(gpu.info));

@@ -173,6 +173,9 @@ class ScreenManager {
     void setSettings(int screenId, const ScreenSettings& settings);
     // The GPU list changed: hands the running sessions their settings again.
     void refreshSettings();
+    // Low latency mode, one setting for all screens (section 3.5): stored, and handed to the running sessions.
+    bool lowLatency() const { return lowLatency_; }
+    void setLowLatency(bool on);
 
     struct Started {
         ConnectResult result = ConnectResult::Started;
@@ -245,6 +248,7 @@ class ScreenManager {
     std::vector<net::DiscoveredDevice> devices_;
     std::vector<MonitorInfo> monitors_;
     int slots_ = 0;
+    bool lowLatency_ = false;
     std::uint64_t checkAtMs_ = 0;  // another look at a screen that could not be added; 0: none
     int nextId_ = 1, nextKey_ = 1;
     bool pageBrowsing_ = false, backgroundBrowsing_ = false, browsing_ = false, displaysKnown_ = false, shutDown_ = false;

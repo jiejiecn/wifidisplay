@@ -191,7 +191,7 @@ struct HostSession::Impl {
     std::unique_ptr<net::ControlChannel> channel;  // set before the media thread sends through it
     std::atomic<net::ControlChannel*> sender{nullptr};
 
-    std::mutex statsMutex;  // guards everything down to `crossAdapter`
+    std::mutex statsMutex;  // guards everything down to `lowLatencyActive`
     stats::FpsMeter fps;
     stats::BitrateMeter bitrate;
     stats::LatencyWindow captureToSend;
@@ -202,6 +202,7 @@ struct HostSession::Impl {
     std::uint32_t periodKeyframeBytes = 0, periodKeyframeSendUs = 0;
     std::string encoderId;
     bool crossAdapter = false;
+    bool lowLatencyActive = false;
 
     std::thread control, media;
 
@@ -459,6 +460,7 @@ struct HostSession::Impl {
             const auto now = static_cast<std::int64_t>(qpcNowUs());
             line.encoder = encoderId;
             line.crossAdapter = crossAdapter;
+            line.lowLatencyActive = lowLatencyActive;
             line.sentFps = fps.fps(now);
             line.kbps = bitrate.bitsPerSecond(now) / 1000.0;
             if (captureToSend.count(now)) {
@@ -556,6 +558,7 @@ struct HostSession::Impl {
         }
         if (!encoder) encoder = options.createEncoder ? options.createEncoder() : createPlatformEncoder();
         const EncodeConfig config{next.encoder, next.gpu, next.width, next.height, next.fps, next.kbps};
+        if (encoder) encoder->setLowLatencyMode(next.lowLatency);
         if (!encoder || !encoder->configure(source->device(), config, &error))
             return failMedia(SessionError::EncoderFailed, error);
         applied = next;
@@ -568,6 +571,7 @@ struct HostSession::Impl {
         const codec::EncoderKind kind = encoder->active();
         encoderId = kind == codec::EncoderKind::Auto ? std::string() : std::string(codec::toId(kind));
         crossAdapter = encoder->crossAdapter();
+        lowLatencyActive = encoder->lowLatencyActive();
     }
 
     // Picks up update(); false when the session cannot continue.
@@ -593,6 +597,10 @@ struct HostSession::Impl {
                 applied.kbps = next.kbps;
         }
         applied.encrypt = next.encrypt;
+        if (next.lowLatency != applied.lowLatency) {
+            encoder->setLowLatencyMode(next.lowLatency);
+            applied.lowLatency = next.lowLatency;
+        }
         // A stream that is about to be restarted gets the new values with its StartStream.
         if (applied.encrypt != before.encrypt) return true;
         if (applied.width != before.width || applied.height != before.height || applied.fps != before.fps ||

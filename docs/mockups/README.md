@@ -108,6 +108,18 @@ msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-facto
 - 空心圆点外径 9、线宽 1.8；扩散环从 9 放大到 2.4 倍，不透明度 80% → 0。
 - macOS 的尺寸见 [v4/macos-host.md](v4/macos-host.md)「在线屏幕提示」。
 
+### 电脑端 v9：低延迟模式（当前基准，2026-12-25 用户确认；叠加在 v7 / v8 上）
+
+总览 [style-cosmos-v9-host-low-latency.png](style-cosmos-v9-host-low-latency.png)，源文件 [style-cosmos-v9-host-low-latency.html](style-cosmos-v9-host-low-latency.html)（尺寸与颜色以其 CSS 为准），单张见 [v9-low-latency/](v9-low-latency/)：[01 Windows 设置](v9-low-latency/01-win-off.png)、[02 Windows 气泡](v9-low-latency/02-win-tip.png)、[03 Windows 没有 Intel 显卡](v9-low-latency/03-win-no-intel.png)、[04 macOS 主页](v9-low-latency/04-mac-home.png)、[05 macOS 设置（Intel 机型）](v9-low-latency/05-mac-off.png)、[06 macOS 气泡](v9-low-latency/06-mac-tip.png)、[07 macOS Apple 芯片](v9-low-latency/07-mac-apple-chip.png)、[08 图标状态与显示规则](v9-low-latency/08-states.png)。
+
+- 全局开关「低延迟模式 · 画面延迟更低，可能更耗电」，默认关闭，修改后立即生效、不用重新连接，适用于所有符合条件的投屏：只有实际用 Intel 显卡硬件编码的那一路起作用，用其他显卡或软件编码时不起作用。两端都在「设置」对话框新增的「画面」组。
+- macOS 改用与 Windows 相同的「设置」对话框（内容、尺寸、交互一致，只有开机启动的说明文字不同）：标题栏右侧的「关于」换成「设置」按钮，原「关于」页取消，内容并入对话框；应用菜单增加「设置…」（⌘,）。左上角红黄绿按钮是系统原生控件，不随遮罩变暗。单个屏幕的「画面设置」仍是整页，不在这次范围内。
+- 启动时检测显卡：有 Intel 显卡才出现；没有时整行连同「画面」组标题不出现，布局与 v7/08 相同。Apple 芯片的 Mac 没有 Intel 显卡，不出现。Intel 芯片的 Mac 要等实测证明有效后才出现（ADR-009），此前界面同 07。检测完成前按没有处理；对话框打开期间不增减这一项，下次打开时更新。
+- 感叹号图标 14×14，紧跟在名称后面，可点范围 22×22。鼠标停留 0.3 秒或键盘选中时出现气泡，移开、失去焦点或按 Esc 后消失；气泡出现时第一次按 Esc 只关气泡，再按才关对话框。读屏读出气泡全文。
+- 气泡标题「专门针对 Intel 显卡」，正文「使用 Intel 显卡编码时，画面延迟更低。用其他显卡或软件编码时不起作用。」。放在图标右侧，宽 250，不得超出窗口或盖住本行开关。
+- 对话框高 424；没有这一项时为 344。
+- 行为、键盘和读屏规则见 02-architecture §3.5。
+
 ### 显示端 v5：简化主界面（2026-12-23，界面样式已被 v6 取代）
 
 总览 [style-c-fluent-light-v5-display.png](style-c-fluent-light-v5-display.png)，源文件 [style-c-fluent-light-v5-display.html](style-c-fluent-light-v5-display.html)，单张见 [v5/](v5/)（01～04）。主界面与设置的内容划分沿用至 v6。

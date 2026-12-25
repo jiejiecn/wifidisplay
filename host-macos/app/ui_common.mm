@@ -237,6 +237,12 @@ const char* shape(Icon icon) {
       return "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1";
     case Icon::Layout:
       return "M3 4.5h11q1 0 1 1v10q0 1-1 1H3q-1 0-1-1v-10q0-1 1-1ZM18 8.5h3q1 0 1 1v9q0 1-1 1h-7q-1 0-1-1";
+    case Icon::Sliders:
+      return "M3 8h10M19 8h2M3 16h2M11 16h10M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM8 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z";
+    case Icon::Power: return "M12 3v9M7 6a8 8 0 1 0 10 0";
+    case Icon::Bolt: return "M13 2.5 4.5 13.5H11L10 21.5l8.5-11H12Z";
+    case Icon::Warn: return "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7.2v5.6M12 16.4v.1";
+    case Icon::Close: return "M4 4l16 16M20 4 4 20";
     default: return "";
   }
 }

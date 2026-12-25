@@ -645,6 +645,94 @@ TEST_F(Screens, AnOldHostFileIsMigrated) {
     EXPECT_EQ(manager->attempt(started.attempt).screenId, s.id);
 }
 
+TEST_F(Screens, LowLatencyIsOffInAFileWithoutTheField) {
+    ASSERT_TRUE(ed::util::saveJson(dir / L"host.json",
+                                   {{"defaults", kSettingsDefaults},
+                                    {"devices", {storedScreen("a", "192.168.1.21:47800", 60, 10000)}}}));
+    open();
+    EXPECT_FALSE(manager->lowLatency());
+    ASSERT_EQ(manager->connect(manager->screens().at(0).id), ConnectResult::Started);
+    EXPECT_FALSE(world.last->settings.lowLatency);
+}
+
+TEST_F(Screens, LowLatencyOfAnotherTypeIsOff) {
+    for (const nlohmann::json& value : {nlohmann::json(1), nlohmann::json("true"), nlohmann::json(nullptr),
+                                        nlohmann::json::array({true})}) {
+        manager.reset();
+        ASSERT_TRUE(ed::util::saveJson(dir / L"host.json",
+                                       {{"defaults", kSettingsDefaults},
+                                        {"low_latency", value},
+                                        {"devices", {storedScreen("a", "192.168.1.21:47800", 60, 10000)}}}));
+        open();
+        EXPECT_FALSE(manager->lowLatency()) << value.dump();
+        EXPECT_EQ(manager->screens().size(), 1u) << value.dump();
+    }
+}
+
+TEST_F(Screens, LowLatencyIsKeptAcrossRestartsAndOtherChanges) {
+    const auto stored = [&] {
+        const auto json = ed::util::loadJson(dir / L"host.json");
+        return json ? json->value("low_latency", nlohmann::json()) : nlohmann::json();
+    };
+    open();
+    manager->setLowLatency(true);
+    EXPECT_EQ(stored(), true);  // written at once
+
+    open();
+    EXPECT_TRUE(manager->lowLatency());
+    const int id = pair("tv", kA);
+    EXPECT_TRUE(world.last->settings.lowLatency);
+    ScreenSettings changed = screen(id).settings;
+    changed.kbps = 12000;
+    manager->setSettings(id, changed);
+    EXPECT_TRUE(world.last->settings.lowLatency);
+    manager->disconnect(id);
+    manager->remove(id);
+    EXPECT_EQ(stored(), true);
+
+    manager->setLowLatency(false);
+    EXPECT_EQ(stored(), false);
+    open();
+    EXPECT_FALSE(manager->lowLatency());
+}
+
+TEST_F(Screens, LowLatencyReachesOnlyTheRunningSessionsAndOnlyOnAChange) {
+    open();
+    const int tv = pair("tv", kA);
+    FakeSession* const first = world.last;
+    pair("tablet", kB);
+    FakeSession* const second = world.last;
+    const int created = world.created;
+    const int firstUpdates = first->updates, secondUpdates = second->updates;
+
+    manager->setLowLatency(false);  // already so
+    EXPECT_EQ(first->updates, firstUpdates);
+    EXPECT_EQ(second->updates, secondUpdates);
+
+    manager->setLowLatency(true);
+    EXPECT_EQ(first->updates, firstUpdates + 1);
+    EXPECT_EQ(second->updates, secondUpdates + 1);
+    EXPECT_TRUE(first->settings.lowLatency);
+    EXPECT_TRUE(second->settings.lowLatency);
+    EXPECT_EQ(world.created, created);  // nothing is reconnected
+
+    manager->setLowLatency(true);
+    EXPECT_EQ(first->updates, firstUpdates + 1);
+    EXPECT_EQ(second->updates, secondUpdates + 1);
+
+    // A screen without a session gets nothing now, and the current value when it connects.
+    manager->disconnect(tv);
+    world.pump();
+    const int disconnected = second->updates;
+    manager->setLowLatency(false);
+    EXPECT_EQ(second->updates, disconnected + 1);
+    EXPECT_FALSE(second->settings.lowLatency);
+    manager->setLowLatency(true);
+    ASSERT_EQ(manager->connect(tv), ConnectResult::Started);
+    EXPECT_TRUE(world.last->settings.lowLatency);
+    EXPECT_EQ(world.last->updates, 0);
+}
+
 TEST_F(Screens, RemovingKeepsTheTrust) {
     open();
     const int id = pair("tv", kA);

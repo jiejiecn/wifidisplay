@@ -45,6 +45,9 @@
 @property(nonatomic, copy) void (^onClicked)(void);
 @property(nonatomic, readonly) BOOL hovered;
 @property(nonatomic) CGFloat corner;  // of the focus ring
+// Replaces AppKit's judgement of whether the control takes the keyboard (the 设置 dialog, tests).
+@property(nonatomic, copy) BOOL (^focusable)(void);
+- (NSTrackingAreaOptions)trackingActivity;  // when the pointer is followed: in the key window
 @end
 
 typedef NS_ENUM(NSInteger, EDButtonStyle) {
@@ -62,6 +65,7 @@ typedef NS_ENUM(NSInteger, EDButtonStyle) {
 @property(nonatomic) CGFloat iconSize;
 @property(nonatomic) CGFloat fontSize;
 @property(nonatomic) BOOL light;          // a filled pill in a row: medium instead of bold
+@property(nonatomic) BOOL compact;        // the top bar's pill: regular words, 7 from the icon
 @property(nonatomic) NSColor* textColor;  // of a text button; nil = the secondary colour
 + (instancetype)button:(NSString*)title style:(EDButtonStyle)style icon:(ed::mac::Icon)icon;
 - (CGFloat)preferredWidth;
@@ -70,6 +74,7 @@ typedef NS_ENUM(NSInteger, EDButtonStyle) {
 // 36x20.
 @interface EDToggle : EDControl
 @property(nonatomic) BOOL on;
+@property(nonatomic) BOOL dimWhenOff;  // the greyer off state of the 设置 dialog
 @property(nonatomic, copy) void (^onChanged)(BOOL on);
 + (instancetype)toggle:(NSString*)accessibleName;
 @end

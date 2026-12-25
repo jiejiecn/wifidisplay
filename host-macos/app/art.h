@@ -9,7 +9,7 @@ namespace ed::mac {
 enum class Scene {
   Plain,       // background only
   HoloStart,   // two panels and their orbits, placed for no screen
-  HoloHome,    // ... for one screen and 关于
+  HoloHome,    // ... for one screen
   HoloMulti,   // ... for two and more
   Radar,       // searching; `devices` icons on it (0..4)
   Projected,   // the projection screen of the code and the settings

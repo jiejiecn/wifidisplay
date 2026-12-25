@@ -30,6 +30,8 @@ enum class Icon {
   Back,         // chevron to the left
   Resolution,   // screen with two corners
   Lock,         // padlock
+  Bolt,         // lightning
+  Warn,         // circle with !
 };
 
 // Draw `icon` into the square starting at `topLeft` with edge length `size` (SVG viewBox 24 scaled).

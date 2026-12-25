@@ -2,7 +2,7 @@
 // H.264 encoding on Media Foundation (docs/02-architecture.md sections 3.1 and 3.2, ADR-007).
 //
 // Threading: configure() and encode() belong to the media thread (the one that calls acquire()).
-// requestIdr(), setBitrate() and active() may be called from any thread.
+// requestIdr(), setBitrate(), active(), setLowLatencyMode() and lowLatencyActive() may be called from any thread.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,10 @@ struct IEncoder {
     virtual codec::EncoderKind active() const = 0;  // Auto while none is open
     // The open encoder runs on another adapter than the source (frames go through system memory). Any thread.
     virtual bool crossAdapter() const { return false; }
+    // Low latency mode (section 3.5). Applies from the next encode(); never reopens the encoder or forces an IDR.
+    virtual void setLowLatencyMode(bool /*on*/) {}
+    // The extra GPU task really was submitted before the last frame. Any thread.
+    virtual bool lowLatencyActive() const { return false; }
 };
 
 #ifdef _WIN32

@@ -8,6 +8,17 @@
 
 namespace ed::ui {
 
+Widget::Widget() {
+  static unsigned next = 0;  // widgets are made on the UI thread only
+  id_ = ++next;
+}
+
+Widget::~Widget() {
+  // Only the pointers the window keeps: the derived part of this widget is already gone.
+  if (hovered_ || pressed_ || focused_)
+    if (Window* w = window()) w->forget(this);
+}
+
 void Widget::attach(std::unique_ptr<Widget> child) {
   child->parent_ = this;
   children_.push_back(std::move(child));
@@ -31,6 +42,8 @@ void Widget::setVisible(bool v) {
     for (auto& c : w.children_) notify(*c);
   };
   notify(*this);
+  if (!v)
+    if (Window* w = window()) w->dropHiddenFocus();
   invalidate();
 }
 
@@ -49,6 +62,11 @@ void Widget::paint(Canvas& c) {
   if (!visible_) return;
   paintSelf(c);
   paintChildren(c);
+  // Focus is only ever given by the keyboard or a screen reader, so having it is showing it.
+  if (focused_) {
+    const Rect ring = focusRing();
+    c.strokeRRect(ring, ring.h * 0.5f, theme::accent, 2.0f);
+  }
 }
 
 void Widget::paintChildren(Canvas& c) {

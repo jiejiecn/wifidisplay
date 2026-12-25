@@ -14,6 +14,8 @@
 
 namespace ed::ui {
 
+struct AccessibilityLink;
+
 class Window {
  public:
   struct Config {
@@ -21,6 +23,8 @@ class Window {
     float width = 896, height = 560;  // logical px (96 DPI), including the 1 px border
     bool resizable = true;  // false: the size above is the only one, and there is no maximizing
     std::wstring caption;   // drawn in the title bar instead of the title, when not empty
+    // Tells UI Automation about the tab stops of the top layer. Off: the window is left to Windows.
+    bool uiAutomation = false;
   };
 
   explicit Window(Config cfg);
@@ -73,6 +77,16 @@ class Window {
   // True when `w` belongs to the layer that receives input (the content when there is no overlay).
   bool inTopLayer(const Widget& w) const;
 
+  // The controls of the top layer that take the keyboard, in Tab order (that of the tree).
+  std::vector<Widget*> tabStops() const;
+  Widget* keyFocus() const { return focus_; }
+  // Null clears it. A widget that is not among tabStops(), or is disabled, is refused.
+  void setKeyFocus(Widget* w);
+  // A switch among the tab stops changed: told to screen readers.
+  void notifyToggled(const Widget& w);
+  // What the UI Automation providers know this window by.
+  const std::shared_ptr<AccessibilityLink>& accessibilityLink();
+
  protected:
   // Position root children inside `area` (logical px, below the title bar, inside the border).
   virtual void layoutContent(const Rect& area) { (void)area; }
@@ -118,6 +132,12 @@ class Window {
   void releasePressed();
   void syncNativeLayers();
   Widget& inputLayer() const { return overlays_.empty() ? *root_ : *overlays_.back(); }
+  friend class Widget;
+  void forget(const Widget* w);  // it is being destroyed
+  void dropHiddenFocus();
+  bool handleFocusKey(UINT vk, bool repeat);
+  void notifyLayersChanged(bool hadControls);
+  void forgetToldStates();  // of controls in no layer any more
   // The top overlay takes the mouse at `p`; false when the title bar buttons stay usable there.
   bool overlayTakes(Point p) const;
   void applyDpi(UINT dpi, const RECT* suggested);
@@ -141,6 +161,8 @@ class Window {
   std::vector<std::unique_ptr<Widget>> graveyard_;
   Widget* hover_ = nullptr;
   Widget* pressed_ = nullptr;
+  Widget* focus_ = nullptr;
+  std::shared_ptr<AccessibilityLink> accessibility_;  // made with the first layer or UI Automation request
   int titleHover_ = -1, titlePressed_ = -1;
 
   ComPtr<ID2D1HwndRenderTarget> rt_;

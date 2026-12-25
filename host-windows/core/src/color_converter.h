@@ -22,9 +22,14 @@ public:
 
     // `bgra` belongs to `device`. The result stays valid for the next few calls.
     ID3D11Texture2D* convert(ID3D11Texture2D* bgra, std::string* err);
+    // Whether the last convert() read the caller's texture without copying it first.
+    bool readsDirectly() const noexcept { return directView_ != nullptr; }
 
 private:
     bool prepare(UINT sourceWidth, UINT sourceHeight, std::string* err);
+    // The view the video processor reads `bgra` through: on the texture itself, or on our copy of it.
+    ID3D11VideoProcessorInputView* inputFor(ID3D11Texture2D* bgra, const D3D11_TEXTURE2D_DESC& desc,
+                                            std::string* err);
 
     static constexpr size_t kRing = 4;  // an encoder may still hold the previous picture
 
@@ -34,8 +39,12 @@ private:
     Microsoft::WRL::ComPtr<ID3D11VideoContext1> videoContext_;
     Microsoft::WRL::ComPtr<ID3D11VideoProcessorEnumerator> enumerator_;
     Microsoft::WRL::ComPtr<ID3D11VideoProcessor> processor_;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> input_;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> input_;  // copy, only for textures that cannot be read directly
     Microsoft::WRL::ComPtr<ID3D11VideoProcessorInputView> inputView_;
+    // The last texture a direct view was tried on (held, so that its address cannot be reused) and that view,
+    // null when the texture has to be copied.
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> direct_;
+    Microsoft::WRL::ComPtr<ID3D11VideoProcessorInputView> directView_;
     std::array<Microsoft::WRL::ComPtr<ID3D11Texture2D>, kRing> outputs_;
     std::array<Microsoft::WRL::ComPtr<ID3D11VideoProcessorOutputView>, kRing> outputViews_;
     UINT sourceWidth_ = 0;

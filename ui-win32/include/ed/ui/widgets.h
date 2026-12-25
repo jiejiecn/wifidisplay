@@ -48,6 +48,7 @@ class Button : public Widget {
   float textSize() const { return fontSize > 0 ? fontSize : 12.5f; }
   float preferredWidth() const;
   float preferredHeight() const { return height > 0 ? height : 30.0f; }
+  std::wstring name() const override { return accessibleName.empty() ? text : accessibleName; }
   void paintSelf(Canvas& c) override;
   bool interactive() const override { return enabled; }
   const wchar_t* cursor() const override;
@@ -62,6 +63,8 @@ class Toggle : public Widget {
   static constexpr float kWidth = 36.0f, kHeight = 20.0f;
   bool value = false;
   std::function<void(bool)> onChanged;
+  Role role() const override { return Role::Switch; }
+  bool toggledOn() const override { return value; }
   void paintSelf(Canvas& c) override;
   bool interactive() const override { return enabled; }
   const wchar_t* cursor() const override;

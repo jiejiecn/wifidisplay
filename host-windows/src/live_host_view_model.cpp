@@ -176,6 +176,11 @@ LiveHostViewModel::LiveHostViewModel(Options options) : options_(std::move(optio
 #ifdef _WIN32
       SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 #endif
+      // First and posted on its own: probing the encoders below takes much longer.
+      dispatcher_.post([this, offered = lowLatencyOffered()] {
+        lowLatencyAvailable_ = offered;
+        changed();
+      });
       for (const GpuInfo& info : enumerateGpus()) {
         // A GPU without a working H.264 encoder offers no hardware choices (section 3.1).
         const auto vendor = info.h264Encoder ? info.vendor : ed::codec::GpuVendor::Other;
@@ -286,6 +291,10 @@ void LiveHostViewModel::updateScreen(const ScreenInfo& s) {
   if (!gpus_.empty() && s.advanced.gpu == L"自动选择") next.gpu.clear();
   next.encrypt = s.advanced.encrypt;
   manager_->setSettings(s.id, next);
+}
+
+void LiveHostViewModel::setLowLatency(bool on) {
+  if (manager_) manager_->setLowLatency(on);
 }
 
 std::vector<GpuChoice> LiveHostViewModel::gpuChoices() const {
@@ -749,7 +758,8 @@ void LiveHostViewModel::logStats(const std::string& peerId, int attempt, const S
                {"kbps", s.kbps},
                {"packets", s.packets},
                {"keyframes", s.keyframes},
-               {"cross_adapter", s.crossAdapter}};
+               {"cross_adapter", s.crossAdapter},
+               {"low_latency", s.lowLatencyActive}};
   if (!s.encoder.empty()) line["encoder"] = s.encoder;
   if (s.captureToSendMedianUs) line["capture_to_send_us"] = *s.captureToSendMedianUs;
   if (s.captureToSendP95Us) line["capture_to_send_p95_us"] = *s.captureToSendP95Us;

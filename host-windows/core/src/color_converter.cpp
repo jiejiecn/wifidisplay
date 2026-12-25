@@ -39,6 +39,9 @@ bool ColorConverter::prepare(UINT sourceWidth, UINT sourceHeight, std::string* e
     if (sourceWidth == sourceWidth_ && sourceHeight == sourceHeight_) return true;
     sourceWidth_ = sourceHeight_ = 0;
     inputView_.Reset();
+    input_.Reset();
+    directView_.Reset();
+    direct_.Reset();
     processor_.Reset();
 
     D3D11_VIDEO_PROCESSOR_CONTENT_DESC content{};
@@ -55,21 +58,12 @@ bool ColorConverter::prepare(UINT sourceWidth, UINT sourceHeight, std::string* e
     if (FAILED(hr)) return failHr(err, "creating the video processor", hr);
 
     D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = sourceWidth;
-    desc.Height = sourceHeight;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    hr = device_->CreateTexture2D(&desc, nullptr, input_.ReleaseAndGetAddressOf());
-    const D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputDesc{0, D3D11_VPIV_DIMENSION_TEXTURE2D, {0, 0}};
-    if (SUCCEEDED(hr))
-        hr = videoDevice_->CreateVideoProcessorInputView(input_.Get(), enumerator_.Get(), &inputDesc, &inputView_);
-
     desc.Width = static_cast<UINT>(width_);
     desc.Height = static_cast<UINT>(height_);
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_NV12;
+    desc.SampleDesc.Count = 1;
     desc.BindFlags = D3D11_BIND_RENDER_TARGET;
     const D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outputDesc{D3D11_VPOV_DIMENSION_TEXTURE2D, {}};
     for (size_t i = 0; i < kRing && SUCCEEDED(hr); ++i) {
@@ -99,17 +93,51 @@ bool ColorConverter::prepare(UINT sourceWidth, UINT sourceHeight, std::string* e
     return true;
 }
 
+ID3D11VideoProcessorInputView* ColorConverter::inputFor(ID3D11Texture2D* bgra, const D3D11_TEXTURE2D_DESC& desc,
+                                                        std::string* err) {
+    const D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC viewDesc{0, D3D11_VPIV_DIMENSION_TEXTURE2D, {0, 0}};
+    if (direct_.Get() != bgra) {
+        direct_ = bgra;
+        directView_.Reset();
+        // An input view needs a render target (or decoder/unbound) texture; shader resource alone is refused.
+        if ((desc.BindFlags & D3D11_BIND_RENDER_TARGET) &&
+            FAILED(videoDevice_->CreateVideoProcessorInputView(bgra, enumerator_.Get(), &viewDesc, &directView_)))
+            directView_.Reset();
+    }
+    if (directView_) return directView_.Get();
+
+    if (!inputView_) {
+        D3D11_TEXTURE2D_DESC own{};
+        own.Width = desc.Width;
+        own.Height = desc.Height;
+        own.MipLevels = 1;
+        own.ArraySize = 1;
+        own.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        own.SampleDesc.Count = 1;
+        own.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        HRESULT hr = device_->CreateTexture2D(&own, nullptr, input_.ReleaseAndGetAddressOf());
+        if (SUCCEEDED(hr))
+            hr = videoDevice_->CreateVideoProcessorInputView(input_.Get(), enumerator_.Get(), &viewDesc, &inputView_);
+        if (FAILED(hr)) {
+            failHr(err, "creating the conversion input", hr);
+            return nullptr;
+        }
+    }
+    context_->CopyResource(input_.Get(), bgra);
+    return inputView_.Get();
+}
+
 ID3D11Texture2D* ColorConverter::convert(ID3D11Texture2D* bgra, std::string* err) {
     D3D11_TEXTURE2D_DESC desc{};
     bgra->GetDesc(&desc);
     if (!prepare(desc.Width, desc.Height, err)) return nullptr;
-    // Own copy: the caller's texture need not have the bind flags an input view wants.
-    context_->CopyResource(input_.Get(), bgra);
+    ID3D11VideoProcessorInputView* view = inputFor(bgra, desc, err);
+    if (!view) return nullptr;
     const size_t slot = next_;
     next_ = (next_ + 1) % kRing;
     D3D11_VIDEO_PROCESSOR_STREAM stream{};
     stream.Enable = TRUE;
-    stream.pInputSurface = inputView_.Get();
+    stream.pInputSurface = view;
     const HRESULT hr = videoContext_->VideoProcessorBlt(processor_.Get(), outputViews_[slot].Get(), 0, 1, &stream);
     if (FAILED(hr)) {
         failHr(err, "VideoProcessorBlt", hr);

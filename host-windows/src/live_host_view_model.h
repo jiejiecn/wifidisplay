@@ -78,6 +78,9 @@ class LiveHostViewModel : public IHostViewModel {
   std::vector<MonitorBox> monitors() const override;
   bool autostart() const override;
   void setAutostart(bool on) override;
+  bool lowLatencyAvailable() const override { return lowLatencyAvailable_; }
+  bool lowLatency() const override { return manager_ && manager_->lowLatency(); }
+  void setLowLatency(bool on) override;
   void setConnectPageVisible(bool visible) override;
   std::vector<GpuChoice> gpuChoices() const override;
   std::wstring appVersion() const override { return L"" ED_VERSION; }
@@ -145,6 +148,7 @@ class LiveHostViewModel : public IHostViewModel {
   std::unique_ptr<util::JsonlWriter> log_;
   std::vector<Gpu> gpus_;  // without the 自动选择 entry
   std::thread gpuThread_;
+  bool lowLatencyAvailable_ = false;
 
   net::MdnsBrowser browser_;
   std::unique_ptr<ScreenManager> manager_;
