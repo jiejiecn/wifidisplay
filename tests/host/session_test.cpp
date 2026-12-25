@@ -21,6 +21,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "ed/crypto/handshake.h"
@@ -742,6 +743,133 @@ TEST_F(Session, KeyframeRequestBitrateAndSizeChange) {
     ASSERT_TRUE(display.wait(newSize, 3000ms));
     count = display.frames().size();
     ASSERT_TRUE(display.wait([&] { return display.frames_.size() >= count + 10; }, 2000ms));
+}
+
+// What the encoders of one session were told, across reopenings.
+struct LowLatencyLog {
+    std::mutex mutex;
+    int encoders = 0;
+    std::vector<bool> configuredWith;  // the mode in force at each configure()
+    std::vector<bool> modes;           // of every setLowLatencyMode()
+};
+
+class LowLatencyEncoder final : public FakeEncoder {
+public:
+    explicit LowLatencyEncoder(std::shared_ptr<LowLatencyLog> log) : log_(std::move(log)) {
+        std::lock_guard lock(log_->mutex);
+        ++log_->encoders;
+    }
+    bool configure(ed::host::FrameDevice* device, const ed::host::EncodeConfig& config, std::string* err) override {
+        {
+            std::lock_guard lock(log_->mutex);
+            log_->configuredWith.push_back(on_);
+        }
+        return FakeEncoder::configure(device, config, err);
+    }
+    bool encode(const ed::host::CapturedFrame& frame,
+                const std::function<void(ed::host::EncodedFrame&&)>& sink) override {
+        active_ = on_.load();
+        return FakeEncoder::encode(frame, sink);
+    }
+    void setLowLatencyMode(bool on) override {
+        on_ = on;
+        std::lock_guard lock(log_->mutex);
+        log_->modes.push_back(on);
+    }
+    bool lowLatencyActive() const override { return active_; }
+
+private:
+    std::shared_ptr<LowLatencyLog> log_;
+    std::atomic<bool> on_{false}, active_{false};
+};
+
+TEST_F(Session, LowLatencyReachesTheEncoderWithoutRestartingAnything) {
+    const auto log = std::make_shared<LowLatencyLog>();
+    FakeDisplay display;
+    Host host;
+    auto options = host.options(5000);
+    options.createEncoder = [log] { return std::make_unique<LowLatencyEncoder>(log); };
+    HostSession session(options);
+    session.start(display.endpoint(), self(), Host::settings());
+    ASSERT_TRUE(host.waitFor(SessionState::Streaming));
+    ASSERT_TRUE(display.wait([&] { return display.frames_.size() >= 5; }));
+
+    const auto read = [&] {
+        std::lock_guard lock(log->mutex);
+        return std::tuple{log->encoders, log->configuredWith, log->modes};
+    };
+    // Until the next statistics line after `from` says `active`.
+    const auto statsSay = [&](bool active, std::size_t from) {
+        for (int i = 0; i < 300; ++i) {
+            {
+                std::lock_guard lock(host.mutex);
+                for (std::size_t k = from; k < host.stats.size(); ++k)
+                    if (host.stats[k].lowLatencyActive == active) return true;
+            }
+            std::this_thread::sleep_for(10ms);
+        }
+        return false;
+    };
+    const auto statsCount = [&] {
+        std::lock_guard lock(host.mutex);
+        return host.stats.size();
+    };
+
+    auto settings = Host::settings();
+    for (const bool on : {true, false, true}) {
+        settings.lowLatency = on;
+        const std::size_t from = statsCount();
+        session.update(settings);
+        ASSERT_TRUE(statsSay(on, from)) << on;
+        EXPECT_EQ(std::get<2>(read()).back(), on);
+    }
+    std::size_t count = display.frames().size();
+    ASSERT_TRUE(display.wait([&] { return display.frames_.size() >= count + 10; }));
+    EXPECT_EQ(std::get<0>(read()), 1);
+    EXPECT_EQ(std::get<1>(read()), std::vector<bool>{false});  // configure() was not called again
+    EXPECT_EQ(std::get<2>(read()), (std::vector<bool>{false, true, false, true}));
+    EXPECT_TRUE(display.all<proto::ConfigUpdate>().empty());
+    EXPECT_EQ(display.all<proto::StartStream>().size(), 1u);
+    const auto frames = display.frames();
+    for (std::size_t i = 1; i < frames.size(); ++i) EXPECT_FALSE(frames[i].frame.keyframe) << i;
+
+    // Another size: the encoder is configured again and still told.
+    settings.width = 960;
+    settings.height = 540;
+    session.update(settings);
+    ASSERT_TRUE(display.wait([&] { return display.allLocked<proto::ConfigUpdate>().size() == 1; }, 3000ms));
+    EXPECT_EQ(std::get<1>(read()), (std::vector<bool>{false, true}));
+
+    // Another output: a new encoder, told before it is configured.
+    session.retarget(L"OTHER");
+    for (int i = 0; i < 300 && std::get<0>(read()) < 2; ++i) std::this_thread::sleep_for(10ms);
+    EXPECT_EQ(std::get<0>(read()), 2);
+    for (int i = 0; i < 300 && std::get<1>(read()).size() < 3; ++i) std::this_thread::sleep_for(10ms);
+    EXPECT_EQ(std::get<1>(read()), (std::vector<bool>{false, true, true}));
+    // Counted only now: a line written before the switch would pass as well.
+    const std::size_t from = statsCount();
+    EXPECT_TRUE(statsSay(true, from));
+    session.stop();
+}
+
+TEST_F(Session, LowLatencyAppliesFromTheFirstOpening) {
+    const auto log = std::make_shared<LowLatencyLog>();
+    FakeDisplay display;
+    Host host;
+    auto options = host.options(5000);
+    options.createEncoder = [log] { return std::make_unique<LowLatencyEncoder>(log); };
+    HostSession session(options);
+    auto settings = Host::settings();
+    settings.lowLatency = true;
+    session.start(display.endpoint(), self(), settings);
+    ASSERT_TRUE(host.waitFor(SessionState::Streaming));
+    ASSERT_TRUE(display.wait([&] { return display.frames_.size() >= 5; }));
+    session.stop();
+    std::lock_guard lock(log->mutex);
+    EXPECT_EQ(log->configuredWith, std::vector<bool>{true});
+    std::lock_guard stats(host.mutex);
+    ASSERT_FALSE(host.stats.empty());
+    EXPECT_TRUE(host.stats.back().lowLatencyActive);
 }
 
 TEST_F(Session, VersionMismatch) {

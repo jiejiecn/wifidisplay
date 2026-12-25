@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "accessibility.h"
 #include "ed/ui/app_icon.h"
 #include "ed/ui/cosmos.h"
 #include "ed/ui/icons.h"
@@ -97,7 +98,9 @@ Window::Window(Config cfg) : cfg_(std::move(cfg)) {
 }
 
 Window::~Window() {
-  hover_ = pressed_ = nullptr;
+  if (accessibility_ && hwnd_) accessibility::windowDestroyed(*this, hwnd_);
+  if (accessibility_) accessibility_->window = nullptr;
+  hover_ = pressed_ = focus_ = nullptr;
   while (!overlays_.empty()) overlays_.pop_back();  // top first: a popup refers to the layer below
   graveyard_.clear();
   root_.reset();
@@ -212,13 +215,17 @@ void Window::setOverlay(std::unique_ptr<Widget> w) {
 }
 
 void Window::pushOverlay(std::unique_ptr<Widget> w) {
+  const bool had = !tabStops().empty();
   w->setOwner(this);
+  setKeyFocus(nullptr);
   setHover(nullptr);
   releasePressed();
   overlays_.push_back(std::move(w));
   overlays_.back()->layoutAll();
+  if (cfg_.uiAutomation) accessibility::remember(*this);
   syncNativeLayers();
   invalidate();
+  notifyLayersChanged(had);
 }
 
 void Window::closeOverlay() {
@@ -226,13 +233,17 @@ void Window::closeOverlay() {
   Widget* top = overlays_.back().get();
   top->onDismissed();
   if (overlays_.empty() || overlays_.back().get() != top) return;  // closed meanwhile
+  const bool had = !tabStops().empty();
+  setKeyFocus(nullptr);
   setHover(nullptr);
   releasePressed();
   graveyard_.push_back(std::move(overlays_.back()));
   overlays_.pop_back();
+  forgetToldStates();
   top->syncNative();  // no longer in the top layer: hides its native controls
   syncNativeLayers();
   invalidate();
+  notifyLayersChanged(had);
 }
 
 void Window::closeOverlay(const Widget* layer) {
@@ -252,6 +263,113 @@ bool Window::inTopLayer(const Widget& w) const {
   const Widget* layer = &w;
   while (layer->parent()) layer = layer->parent();
   return layer == &inputLayer();
+}
+
+namespace {
+void collectTabStops(Widget& w, std::vector<Widget*>& out) {
+  if (!w.visible()) return;
+  if (w.tabStop) out.push_back(&w);
+  for (const auto& c : w.children()) collectTabStops(*c, out);
+}
+
+// A control outside the part of its page that shows is scrolled to, ring included.
+void bringIntoView(const Widget& w) {
+  for (Widget* p = w.parent(); p; p = p->parent())
+    if (auto* page = dynamic_cast<Page*>(p)) {
+      const Rect ring = w.focusRing();
+      const float over = ring.bottom() - page->bounds.bottom(), under = ring.y - page->bounds.y;
+      if (over > 0 || under < 0) page->scrollTo(page->scrollY() + (under < 0 ? under : over));
+      return;
+    }
+}
+}  // namespace
+
+std::vector<Widget*> Window::tabStops() const {
+  std::vector<Widget*> out;
+  collectTabStops(inputLayer(), out);
+  return out;
+}
+
+void Window::setKeyFocus(Widget* w) {
+  if (w) {
+    const auto stops = tabStops();
+    if (std::find(stops.begin(), stops.end(), w) == stops.end() || !w->enabled) return;
+  }
+  if (w == focus_) return;
+  if (Widget* old = focus_) {
+    focus_ = nullptr;
+    old->focused_ = false;
+    old->onFocusChanged(false);
+  }
+  if (w) {
+    // Scrolled first: what the widget shows on getting the focus is placed where it now is.
+    bringIntoView(*w);
+    focus_ = w;
+    w->focused_ = true;
+    w->onFocusChanged(true);
+    if (hwnd_ && cfg_.uiAutomation) accessibility::focusChanged(*this);
+  }
+  invalidate();
+}
+
+void Window::forget(const Widget* w) {
+  if (hover_ == w) hover_ = nullptr;
+  if (pressed_ == w) pressed_ = nullptr;
+  if (focus_ == w) focus_ = nullptr;
+}
+
+void Window::dropHiddenFocus() {
+  if (focus_ && !focus_->visibleInTree()) setKeyFocus(nullptr);
+}
+
+const std::shared_ptr<AccessibilityLink>& Window::accessibilityLink() {
+  if (!accessibility_) accessibility_ = std::make_shared<AccessibilityLink>(AccessibilityLink{this});
+  return accessibility_;
+}
+
+void Window::notifyToggled(const Widget& w) {
+  if (hwnd_ && cfg_.uiAutomation && w.tabStop && inTopLayer(w)) accessibility::toggled(*this, w);
+}
+
+void Window::notifyLayersChanged(bool hadControls) {
+  // Layers without controls for screen readers (popups, other dialogs) stay silent.
+  if (hwnd_ && cfg_.uiAutomation && (hadControls || !tabStops().empty())) accessibility::structureChanged(*this);
+}
+
+bool Window::handleFocusKey(UINT vk, bool repeat) {
+  if (vk != VK_TAB && vk != VK_SPACE && vk != VK_RETURN) return false;
+  if (vk != VK_TAB) {
+    if (!focus_) return false;
+    // A key held down does not toggle over and over.
+    if (!repeat && focus_->enabled) {
+      focus_->onActivate();
+      invalidate();
+    }
+    return true;
+  }
+  auto stops = tabStops();
+  std::erase_if(stops, [](const Widget* w) { return !w->enabled; });
+  if (stops.empty()) return false;
+  const auto at = std::find(stops.begin(), stops.end(), focus_);
+  const size_t n = stops.size();
+  const bool back = GetKeyState(VK_SHIFT) < 0;
+  size_t next = back ? n - 1 : 0;
+  if (at != stops.end()) next = (static_cast<size_t>(at - stops.begin()) + (back ? n - 1 : 1)) % n;
+  setKeyFocus(stops[next]);
+  return true;
+}
+
+void Window::forgetToldStates() {
+  if (!accessibility_ || accessibility_->told.empty()) return;
+  std::map<unsigned, bool> kept;
+  const std::function<void(const Widget&)> keep = [&](const Widget& w) {
+    const auto told = accessibility_->told.find(w.id());
+    if (told != accessibility_->told.end()) kept.insert(*told);
+    for (const auto& c : w.children()) keep(*c);
+  };
+  keep(*root_);
+  for (const auto& o : overlays_) keep(*o);
+  accessibility_->told.swap(kept);
 }
 
 void Window::releasePressed() {
@@ -525,6 +643,7 @@ void Window::handleMouseMove(Point p) {
 }
 
 void Window::handleMouseDown(Point p) {
+  setKeyFocus(nullptr);  // the pointer gives no keyboard focus
   if (overlayTakes(p)) {
     Widget* top = topOverlay();
     Widget* h = top->hitTest(p, true);
@@ -668,8 +787,16 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       break;
     case WM_NCHITTEST:
       return hitTestNc(l);
+    case WM_GETOBJECT:
+      // Answered even with nothing to show: a client that holds the window's element from before a dialog opened
+      // would not come back to ask.
+      if (cfg_.uiAutomation && static_cast<long>(l) == UiaRootObjectId)
+        return accessibility::returnRootProvider(*this, w, l);
+      break;
     case WM_NCACTIVATE:
       active_ = w != FALSE;
+      if (!active_)
+        for (auto& o : overlays_) o->onWindowDeactivated();
       invalidate();
       return DefWindowProcW(h, m, w, -1);
     case WM_GETMINMAXINFO: {
@@ -763,6 +890,7 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       break;
     case WM_KEYDOWN:
       if (hasOverlay() && topOverlay()->onKeyDown(static_cast<unsigned>(w))) return 0;
+      if (handleFocusKey(static_cast<UINT>(w), (l & (1L << 30)) != 0)) return 0;
       if (w == VK_ESCAPE && hasOverlay()) {
         closeOverlay();
         return 0;
@@ -789,10 +917,15 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       return 0;
     case WM_DESTROY:
       for (auto& kv : timers_) KillTimer(h, static_cast<UINT_PTR>(kv.first));
+      if (accessibility_) accessibility::windowDestroyed(*this, h);
       hwnd_ = nullptr;
       PostQuitMessage(0);
       return 0;
     default:
+      if (m >= 0xC000 && m == accessibility::eventMessage()) {
+        if (accessibility_) accessibility::deliver(std::shared_ptr<AccessibilityLink>(accessibility_));
+        return 0;
+      }
       if (m >= 0xC000 && onRegisteredMessage(m)) return 0;
       break;
   }

@@ -13,6 +13,9 @@ struct MockOptions {
                         // macOS: "permission", "reopen", "unsupported"
   std::wstring dialog;  // "empty", "busy", "error"
   bool allNearby = false;  // all four kinds of rows
+  // 低延迟模式: "off", "on", "tip" (on; the view opens the bubble), "none" (not offered).
+  // Empty: "off" on Windows, "none" on macOS.
+  std::wstring lowLatency;
 };
 
 class MockHostViewModel : public IHostViewModel {
@@ -36,6 +39,9 @@ class MockHostViewModel : public IHostViewModel {
   std::vector<MonitorBox> monitors() const override { return monitors_; }
   bool autostart() const override { return autostart_; }
   void setAutostart(bool on) override { autostart_ = on; }
+  bool lowLatencyAvailable() const override { return lowLatencyAvailable_; }
+  bool lowLatency() const override { return lowLatency_; }
+  void setLowLatency(bool on) override { lowLatency_ = on; }
   std::vector<GpuChoice> gpuChoices() const override {
 #ifndef _WIN32
     // Only the system default GPU is listed on macOS.
@@ -61,6 +67,8 @@ class MockHostViewModel : public IHostViewModel {
   std::vector<int> seen_;  // the screens the demo pretends to discover
   bool allNearby_ = false;
   bool autostart_ = false;
+  bool lowLatencyAvailable_ = false;
+  bool lowLatency_ = false;
   PairDialogState dialog_;
   DriverCardState driver_;
   std::vector<MonitorBox> monitors_;  // only for --state two: the arrangement as Windows would report it

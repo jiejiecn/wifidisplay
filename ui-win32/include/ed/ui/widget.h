@@ -3,6 +3,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "ed/ui/canvas.h"
@@ -11,15 +12,21 @@ namespace ed::ui {
 
 class Window;
 
+// What a screen reader is told a control that takes the keyboard is.
+enum class Role { Button, Switch };
+
 class Widget {
  public:
-  Widget() = default;
-  virtual ~Widget() = default;
+  Widget();
+  virtual ~Widget();
   Widget(const Widget&) = delete;
   Widget& operator=(const Widget&) = delete;
 
   Rect bounds{};
   bool enabled = true;
+  // Keyboard focus and UI Automation are opted into per control: a layer without such controls handles keys as ever.
+  bool tabStop = false;
+  std::wstring accessibleName, accessibleDescription;
 
   bool visible() const { return visible_; }
   void setVisible(bool v);
@@ -42,6 +49,20 @@ class Widget {
 
   bool hovered() const { return hovered_; }
   bool pressed() const { return pressed_; }
+  bool focused() const { return focused_; }
+  // Never reused: what outlives a widget refers to it by this instead of by pointer.
+  unsigned id() const { return id_; }
+
+  virtual Role role() const { return Role::Button; }
+  virtual std::wstring name() const { return accessibleName; }
+  virtual bool toggledOn() const { return false; }
+  // Space, Enter, or a screen reader's action.
+  virtual void onActivate() { onClick(); }
+  virtual void onFocusChanged(bool /*focused*/) {}
+  // Called on every overlay when the window stops being the active one.
+  virtual void onWindowDeactivated() {}
+  // Where the ring of the keyboard focus is drawn (a pill or a circle).
+  virtual Rect focusRing() const { return bounds.inset(-4); }
 
   // Lays out this widget's children (top-down; layoutAll() visits the subtree).
   virtual void layout() {}
@@ -78,6 +99,8 @@ class Widget {
   bool visible_ = true;
   bool hovered_ = false;
   bool pressed_ = false;
+  bool focused_ = false;
+  unsigned id_ = 0;
   std::vector<std::unique_ptr<Widget>> children_;
 };
 

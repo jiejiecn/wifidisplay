@@ -153,8 +153,11 @@ void Button::paintSelf(Canvas& c) {
 const wchar_t* Toggle::cursor() const { return handCursor(); }
 
 void Toggle::onClick() {
+  const bool before = value;
   value = !value;
-  if (onChanged) onChanged(value);
+  if (onChanged) onChanged(value);  // the owner may put it back
+  if (value != before)
+    if (Window* w = window()) w->notifyToggled(*this);
   invalidate();
 }
 

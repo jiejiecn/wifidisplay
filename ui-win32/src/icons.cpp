@@ -172,6 +172,14 @@ void drawIcon(Canvas& c, Icon icon, Point tl, float size, Color color, float str
       g.arc(8, 8, 16, 8, 4, false, true);
       g.line(16, 8, 16, 11);
       break;
+    case Icon::Bolt:
+      g.poly({{13, 2.5f}, {4.5f, 13.5f}, {11, 13.5f}, {10, 21.5f}, {18.5f, 10.5f}, {12, 10.5f}, {13, 2.5f}});
+      break;
+    case Icon::Warn:
+      g.circle(12, 12, 9);
+      g.line(12, 7.2f, 12, 12.8f);
+      g.line(12, 16.4f, 12, 16.5f);
+      break;
   }
 }
 

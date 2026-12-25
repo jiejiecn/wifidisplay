@@ -49,6 +49,10 @@ std::vector<GpuInfo> enumerateGpus() {
     }
 }
 
+// The task of the low latency mode has not been shown to help on a Mac, nor can the GPU that VideoToolbox
+// encodes on be told yet (ADR-009, task card D): offer nothing that may do nothing.
+bool lowLatencyOffered() { return false; }
+
 std::wstring preferredRenderGpu() { return L"default"; }  // macOS has no driver to tell
 
 std::vector<OutputInfo> enumerateOutputs() {

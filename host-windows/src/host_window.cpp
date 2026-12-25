@@ -26,6 +26,7 @@ Window::Config makeConfig() {
   c.width = 896;
   c.height = 560;
   c.resizable = false;
+  c.uiAutomation = true;
   return c;
 }
 }  // namespace
@@ -98,9 +99,14 @@ void HostWindow::showPage(PageId id) {
 
 void HostWindow::openSettings() {
   auto dialog = std::make_unique<SettingsDialog>(*this, vm_, [this] { settings_ = nullptr; });
-  SettingsDialog* raw = dialog.get();
+  // Known before it is shown; what is open goes first, as closing a previous one clears the pointer.
+  closeAllOverlays();
+  settings_ = dialog.get();
   setOverlay(std::move(dialog));
-  settings_ = raw;
+}
+
+void HostWindow::showLowLatencyTip() {
+  if (settings_) settings_->showTip();
 }
 
 void HostWindow::openScreen(int screenId) {

@@ -40,6 +40,8 @@ HostDialog::HostDialog(Window& window, float height, float header, Callback dism
 }
 
 Widget& HostDialog::body() { return *body_; }
+Widget& HostDialog::closeButton() { return *close_; }
+float HostDialog::scrollY() const { return body_->scrollY(); }
 
 Button* HostDialog::addButton(const wchar_t* text, ButtonKind kind) {
   Button* b = add<Button>(text, kind);

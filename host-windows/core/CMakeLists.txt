@@ -8,6 +8,7 @@ add_library(ed_host_core STATIC
   src/dxgi_frame_source.cpp
   src/encoder.cpp
   src/gpu.cpp
+  src/gpu_assist.cpp
   src/h264_transform.cpp
   src/placement.cpp
   src/pointer_shape.cpp

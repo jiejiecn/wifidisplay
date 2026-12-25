@@ -22,6 +22,7 @@ class HostWindow : public ed::ui::Window {
   PageId currentPage() const { return current_; }
   // The 设置 dialog and that of a screen (nothing when there is no such screen).
   void openSettings();
+  void showLowLatencyTip();  // in the open 设置 dialog
   void openScreen(int screenId);
   void openFirstScreen();
   void closeDialogs();  // those two; the code dialog stays

@@ -38,6 +38,7 @@ struct StreamSettings {
     // Media packets sealed with AES-128-GCM (docs/03-protocol.md section 4.1). Changing it starts a new
     // stream (StartStream with a new session id) on the same connection.
     bool encrypt = false;
+    bool lowLatency = false;  // section 3.5; changing only this sends no ConfigUpdate
 };
 
 struct DeviceIdentity {
@@ -113,6 +114,7 @@ struct SessionStats {
     // Largest keyframe since the previous line and how long sending it took.
     std::uint32_t keyframeBytes = 0, keyframeSendUs = 0;
     bool crossAdapter = false;
+    bool lowLatencyActive = false;  // the low latency task was submitted before the last frame
     std::optional<proto::StatsReport> report;  // the display's latest
     std::optional<double> processCpuPercent;   // of the whole machine, since the previous line
 };

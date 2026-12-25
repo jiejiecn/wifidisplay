@@ -149,6 +149,10 @@ class IHostViewModel {
   virtual std::vector<MonitorBox> monitors() const { return {}; }
   virtual bool autostart() const { return false; }
   virtual void setAutostart(bool /*on*/) {}
+  // 低延迟模式, for all screens (docs/02-architecture.md section 3.5). Not available until detected.
+  virtual bool lowLatencyAvailable() const { return false; }
+  virtual bool lowLatency() const { return false; }
+  virtual void setLowLatency(bool /*on*/) {}
   virtual void setConnectPageVisible(bool /*visible*/) {}
 
   // ---- tray menu

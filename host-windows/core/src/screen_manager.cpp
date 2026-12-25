@@ -343,6 +343,7 @@ bool ScreenManager::load() {
     if (!stored || !stored->is_object()) return false;
     // Without "defaults" the file is from before 0.2.2, when 30 frames and 8000 kbps were the default.
     const bool old = field(*stored, "defaults", 0) < 1;
+    lowLatency_ = field(*stored, "low_latency", false);
     const auto list = stored->find("devices");
     if (list != stored->end() && list->is_array()) {
         for (const auto& item : *list) {
@@ -412,7 +413,10 @@ void ScreenManager::save() const {
     }
     json positions = json::object();
     for (const auto& [slot, p] : positions_) positions[std::to_string(slot)] = {p.x, p.y};
-    if (!util::saveJson(options_.dataDir / L"host.json", {{"defaults", kSettingsDefaults}, {"devices", list}, {"positions", positions}}))
+    if (!util::saveJson(options_.dataDir / L"host.json", {{"defaults", kSettingsDefaults},
+                                                          {"devices", list},
+                                                          {"positions", positions},
+                                                          {"low_latency", lowLatency_}}))
         log::warn("host.json could not be written");
 }
 
@@ -477,6 +481,7 @@ StreamSettings ScreenManager::streamSettings(const Entry& entry) const {
     out.fps = s.fps;
     out.kbps = s.kbps;
     out.encrypt = s.encrypt;
+    out.lowLatency = lowLatency_;
     return out;
 }
 
@@ -867,6 +872,14 @@ void ScreenManager::setSettings(int screenId, const ScreenSettings& settings) {
 void ScreenManager::refreshSettings() {
     for (auto& e : entries_)
         if (e->session) e->session->update(streamSettings(*e));
+}
+
+void ScreenManager::setLowLatency(bool on) {
+    if (on == lowLatency_) return;
+    lowLatency_ = on;
+    refreshSettings();
+    save();
+    changed();
 }
 
 void ScreenManager::tick() {

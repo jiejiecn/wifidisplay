@@ -7,9 +7,11 @@
 //   --screenshot <out.png> [--page screens|arrange|connect|settings] [--expand-more] [--gpu n] [--encoder id]
 //                [--mbps n] [--window WxH] [--state reconnecting|error|two|none|online|mixed|offline] [--nearby all]
 //                [--driver missing|installing|failed|restart|refused|broken|update|modes] [--dialog empty|busy|error]
+//                [--low-latency off|on|tip|none]
 //                                      offscreen rendering of the mock; --live-empty: of the real empty state;
 //                                      --expand-more, --mbps: the first screen's dialog; --mbps moves its
-//                                      slider without applying; about is the same as settings
+//                                      slider without applying; about is the same as settings; --low-latency
+//                                      (also with --demo): the switch off or on, on with its bubble, or not offered
 //   --connect <ip[:port]> [--pair <code>] [--encrypt] [--no-virtual] ... --duration <s>
 //                [--encoder id] [--size WxH] [--fps n] [--kbps n]
 //                                      connects (--connect may be given twice; the options after it are its
@@ -101,6 +103,8 @@ Options parseArgs() {
       o.mock.driver = argv[++i];
     else if (a == L"--dialog" && more)
       o.mock.dialog = argv[++i];
+    else if (a == L"--low-latency" && more)
+      o.mock.lowLatency = argv[++i];
     else if (a == L"--nearby" && more)
       o.mock.allNearby = std::wstring(argv[++i]) == L"all";
     else if (a == L"--duration" && more)
@@ -147,7 +151,10 @@ int renderScreenshot(ed::host::IHostViewModel& vm, const Options& opt) {
   if (opt.windowW > 0 && opt.windowH > 0)
     win.setRenderSize(static_cast<float>(opt.windowW), static_cast<float>(opt.windowH));
   win.showPage(pageFromName(opt.page));
-  if (opt.page == L"settings" || opt.page == L"about") win.openSettings();
+  if (opt.page == L"settings" || opt.page == L"about") {
+    win.openSettings();
+    if (opt.mock.lowLatency == L"tip") win.showLowLatencyTip();
+  }
   if (opt.expandMore) win.openFirstScreen();
   if (opt.mbps > 0) win.setPendingMbps(opt.mbps);
   return win.renderToPng(opt.screenshot) ? 0 : 1;

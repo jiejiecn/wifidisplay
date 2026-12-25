@@ -45,6 +45,7 @@ struct Options {
     int virtualWidth = 0, virtualHeight = 0; // --virtual: capture a virtual screen of this size
     bool virtualBoth = false;
     bool sizeGiven = false;
+    bool lowLatency = false;
 };
 
 int usage() {
@@ -53,6 +54,7 @@ int usage() {
                  "ed-host-probe --record <out.h264> [--seconds N] [--fps F] [--kbps K] [--size WxH]\n"
                  "              [--encoder auto|nvenc|qsv|amf|mft|software] [--gpu <index>] [--output <index>]\n"
                  "              [--idr-every-ms N] [--bitrate-step <kbps, applied halfway>]\n"
+                 "              [--low-latency]  extra GPU task before each frame (Intel hardware encoding only)\n"
                  "ed-host-probe --virtual <WxH> [--record <out.h264>] [record options]\n"
                  "ed-host-probe --virtual-both [--virtual <WxH>] [record options]\n"
                  "              adds the virtual screen(s), captures them and removes them again\n";
@@ -73,6 +75,10 @@ std::optional<Options> parse(int argc, char** argv) {
         }
         if (a == "--virtual-both") {
             o.virtualBoth = true;
+            continue;
+        }
+        if (a == "--low-latency") {
+            o.lowLatency = true;
             continue;
         }
         if (i + 1 >= argc) return std::nullopt;
@@ -212,6 +218,7 @@ int record(const Options& o, const std::wstring& device = {}) {
         std::cerr << "encoder: " << error << "\n";
         return 1;
     }
+    encoder->setLowLatencyMode(o.lowLatency);
     std::ofstream file;
     if (!o.record.empty()) file.open(o.record, std::ios::binary);
     if (!o.record.empty() && !file) {
@@ -221,7 +228,7 @@ int record(const Options& o, const std::wstring& device = {}) {
 
     std::vector<std::uint64_t> changedLatency, allLatency, ages, encodeTimes;
     std::uint64_t encodeStart = 0;
-    std::uint64_t submitted = 0, received = 0, held = 0, changedFrames = 0, keyframes = 0;
+    std::uint64_t submitted = 0, received = 0, held = 0, changedFrames = 0, keyframes = 0, assisted = 0;
     std::uint64_t bytes[2] = {0, 0};
     std::uint64_t halfUs[2] = {0, 0};
     bool changed = false;
@@ -285,6 +292,7 @@ int record(const Options& o, const std::wstring& device = {}) {
             std::cerr << "encode failed\n";
             return 1;
         }
+        if (encoder->lowLatencyActive()) ++assisted;
         held = std::max(held, submitted - received);
     }
     const std::uint64_t stop = host::qpcNowUs();
@@ -305,6 +313,8 @@ int record(const Options& o, const std::wstring& device = {}) {
     std::printf("frames                : %llu in %.2f s (%llu changed, %llu IDR)\n",
                 static_cast<unsigned long long>(received), seconds, static_cast<unsigned long long>(changedFrames),
                 static_cast<unsigned long long>(keyframes));
+    std::printf("low latency task      : %s, submitted before %llu of %llu frames\n", o.lowLatency ? "on" : "off",
+                static_cast<unsigned long long>(assisted), static_cast<unsigned long long>(submitted));
     std::printf("achieved fps          : %.2f\n", static_cast<double>(received) / seconds);
     std::printf("average bitrate       : %.0f kbps\n", kbps(bytes[0] + bytes[1], stop - start));
     if (o.bitrateStep > 0)

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../ui/uia_client.h"
 #include "host_window.h"
 #include "mock_host_view_model.h"
 #include "radar.h"
@@ -52,6 +53,12 @@ class FakeViewModel : public MockHostViewModel {
     if (!refuseAutostart) autostartOn = on;
   }
   DriverCardState driverCard() const override { return driver; }
+  bool lowLatencyAvailable() const override { return lowOffered; }
+  bool lowLatency() const override { return lowOn; }
+  void setLowLatency(bool on) override {
+    if (!refuseLow) lowOn = on;
+    calls.push_back(on ? L"low on" : L"low off");
+  }
   void installDriver() override { calls.push_back(L"install"); }
 
   std::vector<ScreenInfo> list;
@@ -61,6 +68,7 @@ class FakeViewModel : public MockHostViewModel {
   DriverCardState driver;
   bool isLive = false, autostartOn = false, refuseAutostart = false;
   int updates = 0;
+  bool lowOffered = true, lowOn = false, refuseLow = false;
 };
 
 template <class T>
@@ -331,6 +339,376 @@ TEST_F(HostViewTest, AHiddenEditLeavesItsTextVisible) {
   EXPECT_TRUE(rendered((tooLong + L"1").c_str()) == rendered((tooLong + L"2222").c_str()));
   std::error_code ignored;
   std::filesystem::remove(png, ignored);
+}
+
+// ------------------------------------------------------------------------------ 设置
+struct SettingsDialogTest : HostViewTest {
+  SettingsDialog& open() {
+    win.openSettings();
+    return dialog();
+  }
+  SettingsDialog& dialog() { return dynamic_cast<SettingsDialog&>(*win.topOverlay()); }
+  LPARAM at(Point p) const {
+    const float s = win.dpiScale();
+    return MAKELPARAM(static_cast<int>(p.x * s), static_cast<int>(p.y * s));
+  }
+  void move(Point p) { SendMessageW(win.hwnd(), WM_MOUSEMOVE, 0, at(p)); }
+  void move(const Widget& w) { move({w.bounds.cx(), w.bounds.cy()}); }
+  void tab(bool back = false) {
+    BYTE keys[256]{};
+    if (back) keys[VK_SHIFT] = 0x80;
+    SetKeyboardState(keys);
+    SendMessageW(win.hwnd(), WM_KEYDOWN, VK_TAB, 0);
+    BYTE none[256]{};
+    SetKeyboardState(none);
+  }
+  void key(UINT vk, LPARAM lp = 0) { SendMessageW(win.hwnd(), WM_KEYDOWN, vk, lp); }
+  std::vector<Toggle*> switches() { return all<Toggle>(*win.topOverlay()); }
+  Toggle& lowSwitch() { return *switches().at(1); }
+  // The controls by name, in Tab order.
+  std::vector<std::wstring> stops() {
+    std::vector<std::wstring> out;
+    for (const Widget* w : win.tabStops()) out.push_back(w->name());
+    return out;
+  }
+  Widget& icon() { return *win.tabStops().at(1); }
+  // The bubble is what the dialog paints last.
+  Widget& bubble() { return *dialog().children().back(); }
+  std::wstring focusName() const { return win.keyFocus() ? win.keyFocus()->name() : L""; }
+
+  const std::wstring kBubble = L"专门针对 Intel 显卡。使用 Intel 显卡编码时，画面延迟更低。用其他显卡或软件编码时不起作用。";
+};
+
+TEST_F(SettingsDialogTest, TwoHeightsAndTheWholeGroupGoes) {
+  EXPECT_EQ(open().card().h, 424.0f);
+  auto rows = all<cosmos::SettingsRow>(dialog());
+  ASSERT_EQ(rows.size(), 2u);
+  EXPECT_EQ(rows[1]->title, L"低延迟模式");
+  EXPECT_EQ(rows[1]->sub, L"画面延迟更低，可能更耗电");
+  EXPECT_EQ(stops(), (std::vector<std::wstring>{L"开机自动启动", kBubble, L"低延迟模式", L"关闭", L"完成"}));
+  escape();
+
+  vm.lowOffered = false;
+  EXPECT_EQ(open().card().h, 344.0f);
+  EXPECT_EQ(all<cosmos::SettingsRow>(dialog()).size(), 1u);
+  EXPECT_EQ(switches().size(), 1u);
+  EXPECT_EQ(stops(), (std::vector<std::wstring>{L"开机自动启动", L"关闭", L"完成"}));
+}
+
+TEST_F(SettingsDialogTest, TheGroupDoesNotComeOrGoWhileOpen) {
+  vm.lowOffered = false;
+  open();
+  vm.lowOffered = true;  // the detection finished
+  win.onModelChanged();
+  EXPECT_EQ(dialog().card().h, 344.0f);
+  EXPECT_EQ(switches().size(), 1u);
+  escape();
+  EXPECT_EQ(open().card().h, 424.0f);
+  vm.lowOffered = false;
+  win.onModelChanged();
+  EXPECT_EQ(dialog().card().h, 424.0f);
+  EXPECT_EQ(switches().size(), 2u);
+}
+
+TEST_F(SettingsDialogTest, TheSwitchIsWrittenAndReadBack) {
+  vm.lowOn = true;
+  open();
+  EXPECT_TRUE(lowSwitch().value);
+  click(lowSwitch());
+  EXPECT_FALSE(vm.lowOn);
+  EXPECT_FALSE(lowSwitch().value);
+  click(lowSwitch());
+  EXPECT_TRUE(vm.lowOn);
+  EXPECT_EQ(vm.calls, (std::vector<std::wstring>{L"low off", L"low on"}));
+  vm.refuseLow = true;
+  click(lowSwitch());
+  EXPECT_TRUE(lowSwitch().value);
+}
+
+TEST_F(SettingsDialogTest, TheBubbleWaitsForTheRestingPointerAndGoesWithIt) {
+  open();
+  EXPECT_FALSE(bubble().visible());
+  EXPECT_EQ(icon().bounds.w, 22.0f);
+  EXPECT_EQ(icon().bounds.h, 22.0f);
+  move(icon());
+  EXPECT_EQ(SettingsDialog::kTipDelayMs, 300u);
+  EXPECT_TRUE(dialog().tipPending());
+  EXPECT_FALSE(bubble().visible());
+  move(Point{300, 300});  // left before the wait is over
+  EXPECT_FALSE(dialog().tipPending());
+  dialog().elapseTipDelay();
+  EXPECT_FALSE(bubble().visible());
+
+  move(icon());
+  dialog().elapseTipDelay();
+  EXPECT_TRUE(bubble().visible());
+  EXPECT_EQ(bubble().bounds.w, 250.0f);
+  // Through it: the pointer meets what is underneath.
+  EXPECT_NE(dialog().hitTest({bubble().bounds.cx(), bubble().bounds.cy()}, false), &bubble());
+  move(Point{300, 300});
+  EXPECT_FALSE(bubble().visible());
+  EXPECT_EQ(win.keyFocus(), nullptr);
+
+  click(icon());  // a click shows it at once and gives no focus
+  EXPECT_TRUE(bubble().visible());
+  EXPECT_EQ(win.keyFocus(), nullptr);
+  SendMessageW(win.hwnd(), WM_MOUSELEAVE, 0, 0);
+  EXPECT_FALSE(bubble().visible());
+}
+
+TEST_F(SettingsDialogTest, TheFirstEscapeClosesTheBubbleOnly) {
+  open();
+  move(icon());
+  dialog().elapseTipDelay();
+  escape();
+  ASSERT_TRUE(win.hasOverlay());
+  EXPECT_FALSE(bubble().visible());
+  move({icon().bounds.cx() + 1, icon().bounds.cy()});  // still on it: not a new visit
+  EXPECT_FALSE(dialog().tipPending());
+  escape();
+  EXPECT_FALSE(win.hasOverlay());
+}
+
+TEST_F(SettingsDialogTest, TheKeyboardShowsTheBubbleAtOnce) {
+  open();
+  EXPECT_EQ(win.keyFocus(), nullptr);
+  tab();
+  tab();
+  EXPECT_EQ(focusName(), kBubble);
+  EXPECT_TRUE(bubble().visible());
+  EXPECT_FALSE(dialog().tipPending());
+  // The pointer passing over changes nothing.
+  move(icon());
+  move(Point{300, 300});
+  EXPECT_TRUE(bubble().visible());
+  tab();
+  EXPECT_EQ(focusName(), L"低延迟模式");
+  EXPECT_FALSE(bubble().visible());
+  tab(true);
+  EXPECT_TRUE(bubble().visible());
+  escape();
+  EXPECT_FALSE(bubble().visible());
+  EXPECT_EQ(focusName(), kBubble);
+  key(VK_RETURN);  // pressed again
+  EXPECT_TRUE(bubble().visible());
+  escape();
+  escape();
+  EXPECT_FALSE(win.hasOverlay());
+}
+
+TEST_F(SettingsDialogTest, LosingTheActiveWindowClosesTheBubbleForGood) {
+  open();
+  tab();
+  tab();
+  SendMessageW(win.hwnd(), WM_NCACTIVATE, FALSE, 0);
+  EXPECT_FALSE(bubble().visible());
+  SendMessageW(win.hwnd(), WM_NCACTIVATE, TRUE, 0);
+  EXPECT_FALSE(bubble().visible());
+  move(icon());
+  SendMessageW(win.hwnd(), WM_NCACTIVATE, FALSE, 0);
+  EXPECT_FALSE(dialog().tipPending());
+}
+
+TEST_F(SettingsDialogTest, TabGoesRoundAndSpaceAndEnterPress) {
+  open();
+  const std::vector<std::wstring> order = stops();
+  for (int i = 0; i < 6; ++i) {
+    tab();
+    EXPECT_EQ(focusName(), order[static_cast<std::size_t>(i) % 5]) << i;
+  }
+  tab(true);
+  EXPECT_EQ(focusName(), L"完成");
+  click(*switches().at(0));  // the pointer takes the focus away
+  EXPECT_EQ(win.keyFocus(), nullptr);
+  EXPECT_TRUE(vm.autostartOn);
+  tab();
+  key(VK_SPACE);
+  EXPECT_FALSE(vm.autostartOn);
+  key(VK_RETURN, 1L << 30);  // held down: not again
+  EXPECT_FALSE(vm.autostartOn);
+  tab();
+  tab();
+  key(VK_RETURN);
+  EXPECT_TRUE(vm.lowOn);
+  tab();
+  tab();
+  key(VK_SPACE);
+  EXPECT_FALSE(win.hasOverlay());
+  EXPECT_EQ(win.keyFocus(), nullptr);
+}
+
+TEST_F(SettingsDialogTest, OtherDialogsTakeNoKeyboardFocus) {
+  win.openScreen(1);
+  EXPECT_TRUE(win.tabStops().empty());
+  tab();
+  EXPECT_EQ(win.keyFocus(), nullptr);
+}
+
+TEST_F(SettingsDialogTest, InAnyWindowTheBubbleStaysInsideAndOffItsSwitch) {
+  const std::filesystem::path png = std::filesystem::temp_directory_path() / L"ed_host_bubble_test.png";
+  for (const Size size : {Size{896, 560}, Size{853, 453}, Size{768, 408}, Size{768, 260}, Size{640, 200}}) {
+    SCOPED_TRACE(testing::Message() << size.w << "x" << size.h);
+    FakeViewModel fake;
+    HostWindow other(fake);
+    other.setRenderSize(size.w, size.h);
+    other.openSettings();
+    auto& d = dynamic_cast<SettingsDialog&>(*other.topOverlay());
+    d.showTip();
+    ASSERT_TRUE(other.renderToPng(png.wstring()));
+    const Widget& tip = *d.children().back();
+    ASSERT_TRUE(tip.visible());
+    EXPECT_GE(tip.bounds.x, 0.0f);
+    EXPECT_GE(tip.bounds.y, 0.0f);
+    EXPECT_LE(tip.bounds.right(), size.w);
+    EXPECT_LE(tip.bounds.bottom(), size.h);
+    const Rect off = all<Toggle>(d).at(1)->bounds;
+    EXPECT_TRUE(tip.bounds.right() <= off.x || tip.bounds.x >= off.right());
+  }
+  std::error_code ignored;
+  std::filesystem::remove(png, ignored);
+}
+
+TEST_F(SettingsDialogTest, InALowWindowTheFocusIsScrolledToAndScrollingClosesTheBubble) {
+  const std::filesystem::path png = std::filesystem::temp_directory_path() / L"ed_host_scroll_test.png";
+  win.setRenderSize(768, 260);
+  open();
+  ASSERT_TRUE(win.renderToPng(png.wstring()));
+  auto* page = all<Page>(dialog()).at(0);
+  const auto inView = [&](const Widget& w) {
+    return w.bounds.y >= page->bounds.y && w.bounds.bottom() <= page->bounds.bottom();
+  };
+  ASSERT_GT(page->contentHeight(), page->bounds.h);
+  EXPECT_FALSE(inView(lowSwitch()));
+  tab();
+  tab();
+  EXPECT_TRUE(inView(icon()));
+  EXPECT_TRUE(bubble().visible());  // scrolled first, then shown
+  page->scrollTo(0);
+  EXPECT_FALSE(bubble().visible());
+  tab();
+  EXPECT_TRUE(inView(lowSwitch()));
+  std::error_code ignored;
+  std::filesystem::remove(png, ignored);
+}
+
+TEST_F(SettingsDialogTest, TheBubbleComesAfterARealWait) {
+  open();
+  move(icon());
+  const ULONGLONG from = GetTickCount64();
+  while (!bubble().visible() && GetTickCount64() - from < 5000) {
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
+    MSG msg;
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+      // The window is not under the real pointer, so Windows reports it gone at once.
+      if (msg.message != WM_MOUSELEAVE) DispatchMessageW(&msg);
+  }
+  EXPECT_TRUE(bubble().visible());
+  EXPECT_GE(GetTickCount64() - from, 250u);  // 0.3 s, less the granularity of the clock
+  EXPECT_FALSE(dialog().tipPending());
+}
+
+// Counts the changes of state a client hears of, by the name of the control.
+class Toggles : public IUIAutomationPropertyChangedEventHandler {
+ public:
+  std::atomic<int> low{0}, start{0};
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+    if (iid != __uuidof(IUnknown) && iid != __uuidof(IUIAutomationPropertyChangedEventHandler))
+      return *out = nullptr, E_NOINTERFACE;
+    *out = this;
+    return S_OK;
+  }
+  ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+  ULONG STDMETHODCALLTYPE Release() override { return 1; }
+  HRESULT STDMETHODCALLTYPE HandlePropertyChangedEvent(IUIAutomationElement* from, PROPERTYID, VARIANT) override {
+    const std::wstring name = ed::ui::uitest::UiaClient::name(from);
+    if (name == L"低延迟模式") ++low;
+    if (name == L"开机自动启动") ++start;
+    return S_OK;
+  }
+};
+
+TEST_F(SettingsDialogTest, AClientFromBeforeTheDialogFindsItsControls) {
+  using ed::ui::uitest::UiaClient;
+  const HWND hwnd = win.hwnd();
+  Toggles toggles;
+  std::vector<std::wstring> before, during, after;
+  int refused = -1;
+  UiaClient::run([&](UiaClient& client) {
+    IUIAutomation* automation = client.automation.Get();
+    Microsoft::WRL::ComPtr<IUIAutomationElement> top;
+    ASSERT_EQ(automation->ElementFromHandle(hwnd, &top), S_OK);
+    const auto names = [&] {
+      std::vector<std::wstring> out;
+      for (const auto& e : client.children(top.Get())) out.push_back(client.name(e.Get()));
+      return out;
+    };
+    before = names();
+    client.onUi([&] { win.openSettings(); });
+    during = names();
+
+    PROPERTYID property = UIA_ToggleToggleStatePropertyId;
+    ASSERT_EQ(automation->AddPropertyChangedEventHandlerNativeArray(top.Get(), TreeScope_Subtree, nullptr, &toggles,
+                                                                    &property, 1),
+              S_OK);
+    const auto press = [&](int which) {
+      client.onUi([&] { click(*switches().at(static_cast<std::size_t>(which))); });
+    };
+    // Refused: the switch is back where it was, which is no change. The other one, after it, is one.
+    client.onUi([&] { vm.refuseLow = true; });
+    press(1);
+    press(0);
+    client.waitFor([&] { return toggles.start >= 1; });
+    Sleep(200);
+    refused = toggles.low;
+    client.onUi([&] { vm.refuseLow = false; });
+    press(1);
+    client.waitFor([&] { return toggles.low >= 1; });
+    Sleep(200);  // anything sent twice has arrived by now
+    automation->RemoveAllEventHandlers();
+    client.onUi([&] { escape(); });
+    after = names();
+  });
+  EXPECT_EQ(std::count(before.begin(), before.end(), L"低延迟模式"), 0);
+  EXPECT_EQ(std::count(during.begin(), during.end(), L"低延迟模式"), 1);
+  EXPECT_EQ(std::count(during.begin(), during.end(), L"开机自动启动"), 1);
+  EXPECT_EQ(std::count(after.begin(), after.end(), L"低延迟模式"), 0);
+  EXPECT_EQ(std::count(after.begin(), after.end(), L"完成"), 0);
+  EXPECT_EQ(refused, 0);
+  // A client in the provider's own process is told of one change twice (one outside it, once): what counts is
+  // that the refused press added nothing.
+  EXPECT_GE(toggles.start, 1);
+  EXPECT_EQ(toggles.low, toggles.start);
+}
+
+// The native EDIT of 添加屏幕 stays what it is to a client, inside the window that now answers itself.
+TEST_F(HostViewTest, AClientCanStillTypeIntoTheAddressField) {
+  using ed::ui::uitest::UiaClient;
+  SetWindowPos(win.hwnd(), nullptr, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  ShowWindow(win.hwnd(), SW_SHOWNOACTIVATE);
+  win.showPage(PageId::Connect);
+  auto* field = all<TextField>(win.root()).at(0);
+  ASSERT_NE(field->nativeHandle(), nullptr);
+  const HWND hwnd = win.hwnd();
+  UiaClient::run([&](UiaClient& client) {
+    IUIAutomation* automation = client.automation.Get();
+    Microsoft::WRL::ComPtr<IUIAutomationElement> top, edit;
+    ASSERT_EQ(automation->ElementFromHandle(hwnd, &top), S_OK);
+    VARIANT type;
+    VariantInit(&type);
+    type.vt = VT_I4;
+    type.lVal = UIA_EditControlTypeId;
+    Microsoft::WRL::ComPtr<IUIAutomationCondition> isEdit;
+    ASSERT_EQ(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, type, &isEdit), S_OK);
+    ASSERT_EQ(top->FindFirst(TreeScope_Descendants, isEdit.Get(), &edit), S_OK);
+    ASSERT_TRUE(edit);
+    Microsoft::WRL::ComPtr<IUIAutomationValuePattern> value;
+    ASSERT_EQ(edit->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value)), S_OK);
+    ASSERT_TRUE(value);
+    BSTR text = SysAllocString(L"192.168.1.7");
+    EXPECT_EQ(value->SetValue(text), S_OK);
+    SysFreeString(text);
+  });
+  EXPECT_EQ(field->text(), L"192.168.1.7");
 }
 
 // ------------------------------------------------------------------------------ radar

@@ -36,6 +36,9 @@ class HostDialog : public ed::ui::Widget {
   virtual void paintFooter(ed::ui::Canvas&, const ed::ui::Rect& /*inner*/, float /*top*/) {}
   // A button of the footer.
   ed::ui::Button* addButton(const wchar_t* text, ed::ui::ButtonKind kind);
+  // The ✕, and how far the body is scrolled.
+  ed::ui::Widget& closeButton();
+  float scrollY() const;
 
   std::wstring title_, subtitle_;
   float titleTop_ = 0;  // of the 48 px line of the title

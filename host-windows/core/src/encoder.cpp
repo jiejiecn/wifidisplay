@@ -15,6 +15,7 @@
 #include "ed/host/clock.h"
 #include "ed/host/encoder.h"
 #include "ed/log/log.h"
+#include "gpu_assist.h"
 #include "gpu_probe.h"
 #include "h264_transform.h"
 #include "test_hooks.h"
@@ -100,6 +101,11 @@ struct Backend {
     ComPtr<IMFDXGIDeviceManager> manager;
     std::unique_ptr<H264Transform> transform;
     ComPtr<ID3D11Texture2D> readback;  // NV12 staging for the software encoder
+    // Low latency mode (section 3.5): only for hardware encoding on an Intel adapter.
+    bool intel = false;
+    LUID adapter{};  // of the hardware encoder
+    std::unique_ptr<GpuAssist> assist;
+    bool assistFailed = false;  // not tried again until the encoder is reopened or the mode turned on anew
 };
 
 class MfEncoder final : public IEncoder {
@@ -108,6 +114,7 @@ public:
         std::lock_guard lock(mutex_);
         backend_.reset();
         active_ = EncoderKind::Auto;
+        assisting_ = false;
         if (!runtime_.ok()) return fail(err, "Media Foundation is not available (Windows N needs the media pack)");
         if (!source) return fail(err, "no source device");
         if (config.width < 64 || config.height < 64 || config.width % 2 || config.height % 2 || config.width > 4096 ||
@@ -164,7 +171,16 @@ public:
 
     bool crossAdapter() const override { return crossAdapter_; }
 
+    void setLowLatencyMode(bool on) override {
+        // Noted here: off and on again may both happen between two frames.
+        if (lowLatency_.exchange(on) != on && on) assistRetry_ = true;
+    }
+
+    bool lowLatencyActive() const override { return assisting_; }
+
     void failNext() { failNext_ = true; }
+    void failNextAssist() { failNextAssist_ = true; }
+    void failNextAssistSubmit() { failNextAssistSubmit_ = true; }
 
 private:
     bool selected(const ProbedGpu& gpu) const { return !config_.gpu || sameLuid(*config_.gpu, gpu.info.luid); }
@@ -183,6 +199,7 @@ private:
         backend_.reset();
         active_ = EncoderKind::Auto;
         crossAdapter_ = false;
+        assisting_ = false;
         for (std::size_t i = first; i < order_.size(); ++i) {
             std::string error;
             auto backend = open(order_[i], &error);
@@ -260,6 +277,8 @@ private:
                 return nullptr;
             }
             const ProbedGpu& gpu = *candidates.front();
+            backend->intel = gpu.info.vendor == GpuVendor::Intel;
+            backend->adapter = gpu.info.luid;
             std::string errors;
             for (const auto& activate : hardwareH264Encoders(gpu.info.luid, gpu.vendorId)) {
                 auto mft = std::make_unique<H264Transform>();
@@ -320,12 +339,42 @@ private:
         return hr;
     }
 
+    // Submits the low latency task ahead of the frame's GPU work. It never stands in the way of encoding.
+    void assist(Backend& backend) {
+        const bool wanted = lowLatency_;
+        if (assistRetry_.exchange(false)) backend.assistFailed = false;
+        if (!wanted) backend.assist.reset();
+        if (!wanted || !backend.intel || backend.assistFailed) {
+            assisting_ = false;
+            return;
+        }
+        std::string error;
+        if (!backend.assist) {
+            if (failNextAssist_) {
+                failNextAssist_ = false;
+                error = "injected failure";
+            } else {
+                backend.assist = GpuAssist::create(backend.adapter, &error);
+            }
+        }
+        if (backend.assist && (!backend.assist->submit() || std::exchange(failNextAssistSubmit_, false))) {
+            backend.assist.reset();
+            error = "the device was removed";
+        }
+        if (!backend.assist) {
+            log::warn("low latency task stopped: {}", error);
+            backend.assistFailed = true;
+        }
+        assisting_ = backend.assist != nullptr;
+    }
+
     bool encodeWith(Backend& backend, const CapturedFrame& frame, const std::function<void(EncodedFrame&&)>& sink,
                     std::string* err) {
         if (failNext_) {
             failNext_ = false;
             return fail(err, "injected failure");
         }
+        assist(backend);
         ID3D11Texture2D* input = frame.texture.Get();
         if (backend.crossDevice) {
             input = backend.transfer.copy(source_.Get(), backend.device.Get(), input, err);
@@ -420,6 +469,11 @@ private:
     int appliedKbps_ = 0;
     bool warnedCross_ = false;
     bool failNext_ = false;
+    bool failNextAssist_ = false;
+    bool failNextAssistSubmit_ = false;
+    std::atomic<bool> lowLatency_{false};
+    std::atomic<bool> assistRetry_{false};
+    std::atomic<bool> assisting_{false};
     std::atomic<int> bitrate_{codec::kDefaultKbps};
     std::atomic<bool> idrRequested_{false};
     std::atomic<EncoderKind> active_{EncoderKind::Auto};
@@ -431,5 +485,9 @@ private:
 std::unique_ptr<IEncoder> createMfEncoder() { return std::make_unique<MfEncoder>(); }
 
 void testing::failNextEncode(IEncoder& encoder) { static_cast<MfEncoder&>(encoder).failNext(); }
+
+void testing::failNextAssist(IEncoder& encoder) { static_cast<MfEncoder&>(encoder).failNextAssist(); }
+
+void testing::failNextAssistSubmit(IEncoder& encoder) { static_cast<MfEncoder&>(encoder).failNextAssistSubmit(); }
 
 }  // namespace ed::host

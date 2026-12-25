@@ -269,7 +269,7 @@ struct IVirtualDisplayBackend {
 | 电脑端 · 调整屏幕位置 | 效果图 v7/07。按 Windows 里的真实位置绘制（实体屏 + 虚拟屏），`WM_DISPLAYCHANGE` 时刷新；还拿不到真实位置时（及 `--demo`）说明为「示意图按当前连接情况绘制，实际位置以 Windows 显示设置为准」。「返回」或 Esc 回主界面 |
 | 电脑端 · 单个屏幕的设置 | 效果图 v7/04。对话框：「画面」（分辨率、流畅度、占用网速）和「更多设置」（使用显卡、编码器、视频加密）。无改动时只有「完成」，有改动时为「取消」+「应用更改」；✕、Esc 不保存关闭；可删除的屏幕左下角有「删除这台屏幕」（立即删除）。屏幕被移除时对话框自动关闭 |
 | 电脑端 · 添加屏幕 | 效果图 v7/05。雷达插图，右栏为附近的屏幕和手动输入地址，项目多时滚动；「返回」或 Esc 回主界面 |
-| 电脑端 · 设置 | 效果图 v7/08。「开机自动启动」开关（默认关闭，显示系统实际接受的状态）和关于信息 |
+| 电脑端 · 设置 | 效果图 v9-low-latency/01～03（没有 Intel 显卡时同 v7/08）。「启动」组的「开机自动启动」开关（默认关闭，显示系统实际接受的状态）；「画面」组的「低延迟模式」（只在有 Intel 显卡时出现，默认关闭，见 §3.5）；「关于」信息。修改后立即生效 |
 | 显示端 · 主界面 | 效果图 v6/01～03（「星轨」）。左侧插图，右栏三段：顶部设备名、一行状态（已连接 / 等待连接 / 未联网 / 无法连接）和「设置」；中间内容左对齐、垂直居中；底部已配对的电脑（仅已配对时显示，未配对时中间部分占到底）。名称过长用省略号；内容放不下时缩小间距，再缩小字号。工作区放不下 896×560 时右栏保持宽度并左移，插图随之缩小 |
 | 显示端 · 未配对 | 中间显示配对码（3+3 分组）、「NN 秒后更换 · 已试 N / 5 次」、「换一组数字」和本机地址；锁定时数字显示为 –，隐藏倒计时和按钮，显示「尝试次数太多，请稍候 NN 秒」 |
 | 显示端 · 已配对 | 中间显示「等待“书房电脑”连接」和本机地址；收到画面前为「“书房电脑”已连接」「正在等待电脑传送画面…」；传送画面时为「电脑已连接」和「返回画面」。底部显示真实名称、「上次连接 …」/「已连接 · 地址」/「还没有连接过」和「取消配对」（先确认） |
@@ -304,7 +304,66 @@ struct IVirtualDisplayBackend {
 - 开机自动启动用 `SMAppService.mainApp`。
 - 推流时用 `IOPMAssertion` 阻止系统休眠。
 
-**界面**：采用「02 星轨」（2026-12-23 用户选定），以 `docs/mockups/v4/macos-host.md` 为准，不再沿用 v3；窗口固定 896×560；字体（苹方 / SF）、下拉菜单和右键菜单用 macOS 原生样式。「系统栏」改称「菜单栏」：点关闭按钮隐藏窗口，程序继续运行；从菜单栏图标的「打开主界面」或 Dock 图标唤出，「退出」或 ⌘Q 真正退出。文案中的「Windows」按系统改为「macOS」，「显示设置」改为「系统设置 › 显示器」。
+**界面**：采用「02 星轨」（2026-12-23 用户选定），以 `docs/mockups/v4/macos-host.md` 为准，不再沿用 v3；窗口固定 896×560；字体（苹方 / SF）、下拉菜单和右键菜单用 macOS 原生样式。「系统栏」改称「菜单栏」：点关闭按钮隐藏窗口，程序继续运行；从菜单栏图标的「打开主界面」或 Dock 图标唤出，「退出」或 ⌘Q 真正退出。文案中的「Windows」按系统改为「macOS」，「显示设置」改为「系统设置 › 显示器」。「设置」与 Windows 用同样的对话框（效果图 v9-low-latency/04～07，2026-12-25）：标题栏右侧为「设置」按钮，应用菜单有「设置…」（⌘,），取代原来的「关于」页；单个屏幕的「画面设置」仍是整页。
+
+### 3.5 低延迟模式（电脑端，2026-12-25）
+
+依据 ADR-009。全局选项，不属于某一块屏幕，不改协议。
+
+```cpp
+// ed/host/gpu.h
+// 这台电脑是否提供「低延迟模式」。Windows：有 Intel 显卡（DXGI 枚举，不含软件适配器；不要求它能编码）。
+// macOS：在 Intel Mac 上验证之前恒为 false（ADR-009）。不探测编码器，可在任意线程调用。
+bool lowLatencyOffered();
+
+// ed/host/encoder.h，IEncoder 新增；默认实现什么也不做
+virtual void setLowLatencyMode(bool on);       // 任意线程；下一次 encode() 起生效；不重开编码器、不产生关键帧、不会失败
+virtual bool lowLatencyActive() const;         // 任意线程；最近一帧编码前确实提交了小任务
+
+// ed/host/session.h
+struct StreamSettings { /* … */ bool lowLatency = false; };       // 只改它时不发 ConfigUpdate
+struct SessionStats   { /* … */ bool lowLatencyActive = false; };
+
+// ed/host/screen_manager.h，ScreenManager 新增；所有者线程
+bool lowLatency() const;
+void setLowLatency(bool on);                   // 存盘，并经 session->update() 交给所有进行中的会话
+
+// host_view_model.h，IHostViewModel 新增；界面线程
+virtual bool lowLatencyAvailable() const;      // 检测完成前为 false
+virtual bool lowLatency() const;
+virtual void setLowLatency(bool on);
+
+// host-windows/core/src/gpu_assist.h（内部）
+class GpuAssist {
+  static std::unique_ptr<GpuAssist> create(const LUID& adapter, std::string* err);
+  bool submit();                               // 从不等待；false：设备已失效，丢弃本对象
+};
+```
+
+**执行条件**（每次 `encode()` 判断）：选项打开，且当前打开的编码器是硬件编码、所在适配器的厂商为 Intel。判断依据是编码器实际所在的适配器，不看用户的选择，也不看采集所用的显卡。
+
+**小任务**（Windows）
+
+- 在编码适配器上另建 D3D11 设备和立即上下文；不得使用采集、颜色转换或编码的设备。
+- 计算着色器 `[numthreads(64,1,1)]`，对 `RWStructuredBuffer<float>` 的每个元素做 256 次 `mad(x, 1.0001, 0.5)`；每帧 `Dispatch(16, 1, 1)` 加 `Flush()`，在颜色转换之前提交，不等待完成，不用线程。
+- 设备在第一次需要时创建，随编码器一起释放。选项关闭后下一次 `encode()` 释放。
+- 创建失败时记一条警告，在编码器重开或选项重新打开之前不再尝试；提交后发现设备失效，同样处理。两种情况都照常编码。
+
+**存盘**：`host.json` 顶层的 `"low_latency"`，布尔值，默认 `false`；缺少或类型不对按 `false`。随 `ScreenManager` 的整体读写保存，不进入开机启动参数。没有 Intel 显卡的电脑即使读到 `true` 也不会执行，值保留不改。
+
+**会话**：`setLowLatency()` 走现有的会话更新，由媒体线程在两帧之间取用。以取用时的值为准：两次取用之间关了又打开，等于没有变化，不会触发小任务重试。只改这一项时不重开画面源和编码器、不发 `ConfigUpdate`、不重新开始推流。之后新建、重连、换输出重开的编码器都沿用当前值。
+
+**日志**：每 500 ms 的统计行增加布尔字段 `low_latency`，为最近一帧是否提交了小任务。
+
+**界面**（两端相同，效果图 `docs/mockups/v9-low-latency/`，规则见 `docs/mockups/README.md`「电脑端 v9」）
+
+- 在「设置」对话框的「画面」组。`lowLatencyAvailable()` 为假时整组不出现，对话框高 344；为真时高 424。打开对话框时取一次，打开期间不增减。
+- 感叹号气泡：下列任一成立时显示，都不成立时消失：鼠标在图标上停满 0.3 s；键盘焦点在图标上；点按图标后鼠标还没离开。鼠标点按不给键盘焦点；键盘焦点在图标上时，鼠标划过再离开不影响气泡。
+- Esc、窗口失活或对话框内容滚动会关掉气泡，之后要重新移入、重新点按或重新得到焦点才再出现（窗口重新激活不算）。键盘焦点已在图标上时按空格或回车，重新显示气泡；读屏软件的「按下」同时把焦点移到图标上。气泡出现时第一次 Esc 只关气泡，再按才关对话框。
+- 键盘：刚打开时没有控件带焦点框，第一次 Tab 到第一个控件。Tab / Shift+Tab 在对话框内循环，顺序为「开机自动启动」→ 感叹号 →「低延迟模式」开关 → ✕ →「完成」（没有「画面」组时跳过中间两个）；空格或回车操作。键盘焦点有可见的焦点框，用鼠标点按后清除。
+- macOS 上控件能否得到键盘焦点跟随系统设置「键盘导航」，与程序里其他控件一致：没有打开时焦点留在对话框本身，Esc 照常可用，VoiceOver 不受影响。这个判断可以在测试里替换，两种情况都要测。
+- 读屏：开关读出名称、说明和状态；感叹号读出气泡全文。Windows 用 UI Automation，macOS 用 NSAccessibility。
+- UI Automation 提供程序声明 `ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading`，在已初始化为 STA 的界面线程创建，控件只在界面线程访问。`ui-win32` 也给 Win7 显示端使用：Win8 及以后才有的 UIA 函数（如 `UiaDisconnectProvider`、`UiaRaiseNotificationEvent`）一律动态加载。UIA 事件不得在控件回调或层切换的过程中同步发出，要回到消息循环后再发：发事件时系统会派发窗口消息，可能提前销毁正在执行回调的层。
 
 ## 4. 关键兼容性方案
 

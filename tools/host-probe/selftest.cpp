@@ -13,6 +13,8 @@
 #include "color_converter.h"
 #include "desktop_compositor.h"
 #include "ed/host/encoder.h"
+#include "ed/host/gpu.h"
+#include "gpu_assist.h"
 #include "probe.h"
 #include "test_hooks.h"
 #include "win_util.h"
@@ -336,6 +338,101 @@ void testEncoderFallback(ID3D11Device* source) {
     check(!encode(1) && encode(1), "failure of the last encoder is reported and it is opened again");
 }
 
+// Low latency mode (section 3.5): the extra task runs for Intel hardware encoding and nothing else.
+void testLowLatency() {
+    const auto gpus = host::enumerateGpus();
+    const host::GpuInfo* intel = nullptr;
+    bool hasIntel = false;
+    for (const auto& g : gpus) {
+        if (g.vendor != codec::GpuVendor::Intel) continue;
+        hasIntel = true;
+        if (g.h264Encoder) intel = &g;
+    }
+    check(host::lowLatencyOffered() == hasIntel, "low latency is offered exactly with an Intel GPU");
+    std::string error;
+    check(!host::GpuAssist::create(LUID{}, &error) && !error.empty(), "low latency task: no such adapter");
+    if (!intel) {
+        std::printf("SKIP low latency task: no Intel hardware encoder on this machine\n");
+        return;
+    }
+    const auto adapter = host::findAdapter(intel->luid);
+    const auto device = adapter ? host::createDevice(adapter.Get(), &error) : nullptr;
+    auto encoder = host::createMfEncoder();
+    encoder->setLowLatencyMode(true);
+    check(!encoder->lowLatencyActive(), "low latency inactive without an open encoder");
+    host::EncodeConfig config;
+    config.encoder = codec::EncoderKind::Qsv;
+    config.gpu = intel->luid;
+    config.width = 640;
+    config.height = 360;
+    config.kbps = 1000;
+    if (!device || !encoder->configure(device.Get(), config, &error) ||
+        encoder->active() != codec::EncoderKind::Qsv) {
+        check(false, "Intel hardware encoder opens");
+        return;
+    }
+    host::CapturedFrame frame{makeTexture(device.Get(), 640, 360, std::vector<std::uint32_t>(640 * 360, 0xFF336699)),
+                              1, true};
+    int keyframes = 0, frames = 0;
+    // One frame; true when it came out.
+    const auto encode = [&] {
+        const int before = frames;
+        frame.captureUs += 1000;
+        return encoder->encode(frame,
+                               [&](host::EncodedFrame&& f) {
+                                   ++frames;
+                                   keyframes += f.keyframe ? 1 : 0;
+                               }) &&
+               frames == before + 1;
+    };
+    check(encode() && encoder->lowLatencyActive(), "low latency runs from the first frame of Intel hardware encoding");
+    keyframes = 0;
+    encoder->setLowLatencyMode(false);
+    check(encode() && !encoder->lowLatencyActive(), "low latency stops when turned off");
+    encoder->setLowLatencyMode(true);
+    check(!encoder->lowLatencyActive(), "low latency applies with the next frame, not before");
+    check(encode() && encoder->lowLatencyActive() && encode() && encoder->lowLatencyActive(),
+          "low latency runs again when turned on");
+    check(keyframes == 0, "switching low latency makes no keyframe");
+
+    encoder->setLowLatencyMode(false);
+    encode();
+    host::testing::failNextAssist(*encoder);
+    encoder->setLowLatencyMode(true);
+    check(encode() && !encoder->lowLatencyActive(), "low latency task not created: the frame is encoded all the same");
+    encoder->setLowLatencyMode(true);
+    check(encode() && !encoder->lowLatencyActive(), "a failed task is not tried again by itself");
+    encoder->setLowLatencyMode(false);
+    encoder->setLowLatencyMode(true);
+    check(encode() && encoder->lowLatencyActive(), "off and on again between two frames tries the task again");
+    check(keyframes == 0, "a failing task makes no keyframe");
+
+    host::testing::failNextAssistSubmit(*encoder);
+    check(encode() && !encoder->lowLatencyActive(), "low latency task not submitted: the frame is encoded all the same");
+    check(encode() && !encoder->lowLatencyActive(), "a task that could not be submitted is not tried again by itself");
+    encoder->setLowLatencyMode(false);
+    encoder->setLowLatencyMode(true);
+    check(encode() && encoder->lowLatencyActive(), "off and on again brings back a task that could not be submitted");
+    check(keyframes == 0, "a lost submission makes no keyframe");
+
+    // Down to the software encoder, one failure at a time.
+    while (encoder->active() != codec::EncoderKind::Software) {
+        const auto before = encoder->active();
+        host::testing::failNextEncode(*encoder);
+        const bool ok = encode();
+        const bool software = encoder->active() == codec::EncoderKind::Software;
+        check(ok && encoder->active() != before && encoder->lowLatencyActive() == !software,
+              software ? "low latency stops with the fall back to software"
+                       : "low latency goes on with another Intel hardware encoder");
+        if (encoder->active() == before) break;
+    }
+    check(encode() && !encoder->lowLatencyActive(), "no low latency task for software encoding");
+
+    config.encoder = codec::EncoderKind::Software;
+    check(encoder->configure(device.Get(), config, &error) && encode() && !encoder->lowLatencyActive(),
+          "software encoder opened directly: no low latency task");
+}
+
 void testCaptureRecovery() {
     const auto outputs = host::enumerateOutputs();
     if (outputs.empty()) {
@@ -410,6 +507,7 @@ int runSelfTest() {
     testConversion(device.Get());
     testEncoderFallback(device.Get());
     testCrossAdapter();
+    testLowLatency();
     testCaptureRecovery();
     std::printf("%d failure(s)\n", failures);
     return failures;
