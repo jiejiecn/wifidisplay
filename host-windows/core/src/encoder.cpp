@@ -57,7 +57,8 @@ public:
             staging.MiscFlags = 0;
             D3D11_TEXTURE2D_DESC target = desc;
             target.Usage = D3D11_USAGE_DEFAULT;
-            target.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            // Render target as well, so that the video processor can read it without another copy.
+            target.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
             target.CPUAccessFlags = 0;
             target.MiscFlags = 0;
             HRESULT hr = from->CreateTexture2D(&staging, nullptr, staging_.ReleaseAndGetAddressOf());

@@ -29,14 +29,15 @@ void check(bool ok, const char* what) {
     if (!ok) ++failures;
 }
 
-ComPtr<ID3D11Texture2D> makeTexture(ID3D11Device* device, int w, int h, const std::vector<std::uint32_t>& pixels) {
+ComPtr<ID3D11Texture2D> makeTexture(ID3D11Device* device, int w, int h, const std::vector<std::uint32_t>& pixels,
+                                    UINT bindFlags = D3D11_BIND_SHADER_RESOURCE) {
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = static_cast<UINT>(w);
     desc.Height = static_cast<UINT>(h);
     desc.MipLevels = desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     desc.SampleDesc.Count = 1;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    desc.BindFlags = bindFlags;
     const D3D11_SUBRESOURCE_DATA data{pixels.data(), static_cast<UINT>(w) * 4, 0};
     ComPtr<ID3D11Texture2D> texture;
     device->CreateTexture2D(&desc, &data, &texture);
@@ -157,6 +158,53 @@ void testRotation(ID3D11Device* device) {
     }
 }
 
+// Both ways into the converter: reading the caller's texture, and copying one that cannot be read directly.
+void testConversionInput(ID3D11Device* device) {
+    constexpr std::uint32_t kRed = 0xFFFF0000, kGreen = 0xFF00FF00, kBlue = 0xFF0000FF;
+    constexpr int kRedY = 63, kGreenY = 173, kBlueY = 32, kWhiteY = 235;
+    const struct {
+        UINT bindFlags;
+        bool direct;
+        const char* name;
+    } cases[] = {
+        {D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, true, "direct input view"},
+        {D3D11_BIND_SHADER_RESOURCE, false, "copied input"},
+    };
+    ComPtr<ID3D11DeviceContext> context;
+    device->GetImmediateContext(&context);
+    for (const auto& c : cases) {
+        host::ColorConverter converter;
+        std::string error;
+        bool ok = converter.init(device, 320, 180, 30, &error);
+        // Luma in the middle of the picture, -100 on failure.
+        const auto luma = [&](ID3D11Texture2D* source) {
+            ID3D11Texture2D* nv12 = ok && source ? converter.convert(source, &error) : nullptr;
+            if (!nv12 || converter.readsDirectly() != c.direct) return -100;
+            const auto data = readBack(device, nv12, 320, 270);
+            return data.size() == 320 * 270 ? data[90 * 320 + 160] : -100;
+        };
+        const auto picture = [&](int w, int h, std::uint32_t colour) {
+            return makeTexture(device, w, h, std::vector<std::uint32_t>(static_cast<size_t>(w * h), colour),
+                               c.bindFlags);
+        };
+        const auto is = [](int got, int want) { return std::abs(got - want) <= 2; };
+        const auto first = picture(320, 180, kRed);
+        ok = ok && is(luma(first.Get()), kRedY);
+        const std::vector<std::uint32_t> green(320 * 180, kGreen);
+        context->UpdateSubresource(first.Get(), 0, nullptr, green.data(), 320 * 4, 0);
+        const bool changed = ok && is(luma(first.Get()), kGreenY);
+        const auto second = picture(320, 180, kBlue);
+        const bool other = ok && is(luma(second.Get()), kBlueY);
+        const auto larger = picture(640, 360, 0xFFFFFFFF);
+        const bool resized = ok && is(luma(larger.Get()), kWhiteY) && is(luma(second.Get()), kBlueY);
+        const std::string name = c.name;
+        check(ok, (name + ": converts").c_str());
+        check(changed, (name + ": new content in the same texture").c_str());
+        check(other, (name + ": another texture of the same size").c_str());
+        check(resized, (name + ": size change").c_str());
+    }
+}
+
 void testConversion(ID3D11Device* device) {
     // BT.709 limited range reference values.
     const struct {
@@ -168,27 +216,38 @@ void testConversion(ID3D11Device* device) {
         {0xFF0000FF, 32, 240, 118, "BT.709 blue"},   {0xFFFFFFFF, 235, 128, 128, "limited range white"},
         {0xFF000000, 16, 128, 128, "limited range black"},
     };
-    for (const auto& c : cases) {
-        host::ColorConverter converter;
-        std::string error;
-        // 4:3 into 16:9 leaves pillars of 40 pixels left and right of a 240 x 180 picture.
-        bool ok = converter.init(device, 320, 180, 30, &error);
-        const auto source = makeTexture(device, 64, 48, std::vector<std::uint32_t>(64 * 48, c.bgra));
-        ID3D11Texture2D* nv12 = ok ? converter.convert(source.Get(), &error) : nullptr;
-        ok = nv12 != nullptr;
-        if (ok) {
-            const auto data = readBack(device, nv12, 320, 270);
-            const size_t centre = 90 * 320 + 160, chroma = 180 * 320 + 45 * 320 + 160;
-            const size_t bar = 90 * 320 + 10;
-            const auto near2 = [](int a, int b) { return std::abs(a - b) <= 2; };
-            ok = data.size() == 320 * 270 && near2(data[centre], c.y) && near2(data[chroma], c.u) &&
-                 near2(data[chroma + 1], c.v) && near2(data[bar], 16);
-            if (!ok && data.size() == 320 * 270)
-                std::printf("     got Y=%d U=%d V=%d bar=%d\n", data[centre], data[chroma], data[chroma + 1],
-                            data[bar]);
+    const struct {
+        UINT bindFlags;
+        bool direct;
+        const char* name;
+    } variants[] = {
+        {D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, true, "direct input view"},
+        {D3D11_BIND_SHADER_RESOURCE, false, "copied input"},
+    };
+    for (const auto& v : variants) {
+        for (const auto& c : cases) {
+            host::ColorConverter converter;
+            std::string error;
+            // 4:3 into 16:9 leaves pillars of 40 pixels left and right of a 240 x 180 picture.
+            bool ok = converter.init(device, 320, 180, 30, &error);
+            const auto source = makeTexture(device, 64, 48, std::vector<std::uint32_t>(64 * 48, c.bgra), v.bindFlags);
+            ID3D11Texture2D* nv12 = ok ? converter.convert(source.Get(), &error) : nullptr;
+            ok = nv12 != nullptr && converter.readsDirectly() == v.direct;
+            if (ok) {
+                const auto data = readBack(device, nv12, 320, 270);
+                const size_t centre = 90 * 320 + 160, chroma = 180 * 320 + 45 * 320 + 160;
+                const size_t bar = 90 * 320 + 10;
+                const auto near2 = [](int a, int b) { return std::abs(a - b) <= 2; };
+                ok = data.size() == 320 * 270 && near2(data[centre], c.y) && near2(data[chroma], c.u) &&
+                     near2(data[chroma + 1], c.v) && near2(data[bar], 16);
+                if (!ok && data.size() == 320 * 270)
+                    std::printf("     got Y=%d U=%d V=%d bar=%d\n", data[centre], data[chroma], data[chroma + 1],
+                                data[bar]);
+            }
+            check(ok, (std::string(c.name) + ", " + v.name).c_str());
         }
-        check(ok, c.name);
     }
+    testConversionInput(device);
     const RECT wide = host::letterboxRect(1920, 1200, 1920, 1080);
     check(wide.left == 96 && wide.right == 1824 && wide.top == 0 && wide.bottom == 1080, "letterbox 16:10 in 16:9");
     const RECT tall = host::letterboxRect(2560, 1080, 1920, 1080);

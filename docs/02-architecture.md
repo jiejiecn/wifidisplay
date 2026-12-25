@@ -176,6 +176,7 @@ struct IPresenter { virtual bool attach(HWND)=0; virtual PresentResult present(c
 - 呈现与垂直同步（R13）：翻转模型交换链（3 个缓冲）开启时用 `Present(0, 0)`，由合成器按刷新同步；关闭时在系统支持时带 `DXGI_PRESENT_ALLOW_TEARING` 立即呈现。旧的 bitblt 交换链（Win7 等）开启时 SyncInterval 为 1、关闭时为 0。切换不重建交换链、不断流。
 - 解码只从关键帧开始；`Reassembler::keyframeNeeded()` 为真时经控制通道请求关键帧，最多每 200 ms 一次。
 - M0 编解码走 Media Foundation，见 ADR-007。
+- 编码输入：D3D11 视频处理器直接读采集纹理转为 NV12（缩放、留黑边）；纹理绑定标志不合适或建输入视图失败时先复制一份。见 ADR-007。
 - **发送节拍**：有新画面且距上次编码已满一个帧间隔（容差 2 ms）时立即编码；未满则等到满再取最新画面；一个帧间隔内没有新画面则重复上一帧。
 
 **M0 阶段的界面规则**：界面不得暗示尚未实现的能力已经可用。
