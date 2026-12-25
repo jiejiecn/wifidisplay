@@ -39,7 +39,7 @@
 - C++20 + CMake Presets + vcpkg manifest；Android 用 Kotlin + Gradle。
 - 源文件带 SPDX 头：`// SPDX-License-Identifier: GPL-3.0-only`。
 - 第三方组件必须与 GPL 兼容，并登记在 `LICENSES/`。
-- 接口头文件先行评审再实现；每个 PR 必须带测试；CI 必须绿。
+- 接口头文件先行评审再实现；每个 PR 必须带测试；提交前本地测试必须全部通过。
 - UI 视觉基准：两端均为「星轨」，电脑端 `docs/mockups/style-cosmos-v7-host.png`（单张见 `v7/`），显示端 `docs/mockups/style-cosmos-v6-display.png`（单张见 `v6/`；全屏画面内容看 v2 的 04），macOS 电脑端见 `docs/mockups/v4/macos-host.md`；窗口 896×560；文案遵循 `docs/mockups/README.md` 术语简化对照。
 - 协议以 `docs/03-protocol.md` 为准，改动协议先改文档并走 ADR（`docs/adr/`）。
 - 性能优先：默认 1080p60 H.264 10 Mbps，端到端中位延迟目标 < 80 ms（Win10/11），硬编硬解 CPU 占用 < 15%。

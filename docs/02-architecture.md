@@ -41,7 +41,6 @@ Display (Windows 7~11 x64 / Android 11+)
   /third_party         依赖与许可证清单（vcpkg manifest 为主）
   /tools               驱动安装脚本、延迟测量工具、抓包分析、回环模拟器
   /tests               单元测试、协议互操作测试
-  .github/workflows    Windows 构建+单测、Android 构建、license 扫描
 ```
 
 统一约定：CMake Presets + vcpkg manifest；`clang-format` / `clang-tidy`；接口先以头文件形式提交评审再实现；每个 PR 必须带测试。
@@ -289,7 +288,7 @@ struct IVirtualDisplayBackend {
 | `host-macos/app/` | AppKit 界面、菜单栏图标、命令行；同时编译 `host-windows/src/live_host_view_model.cpp` |
 
 - 共用源码不直接包含 `windows.h`，改为包含 `ed/host/platform_types.h`：Windows 上就是原来的类型，macOS 上定义同名的 `LUID`、`POINT`、`RECT`、`LONG`。画面类型为 `FrameTexture`、`FrameDevice`：Windows 上是 `ComPtr<ID3D11Texture2D>` 和 `ID3D11Device`，macOS 上是持有 `CVPixelBufferRef` 的智能指针和不透明类型。
-- 改动共用源码时，Windows 分支的语句保持原样；每次改动都要能通过 Windows 目标的语法检查，并由 Windows CI 确认。
+- 改动共用源码时，Windows 分支的语句保持原样；每次改动都要能通过 Windows 目标的语法检查，并在 Windows 上构建、运行测试确认。
 
 **平台规则**
 
