@@ -72,7 +72,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 
 1. `tools/fake-display`（macOS）：命令行显示端，走真实发现、配对、握手、收流，用 VideoToolbox 解码，保存 PNG，输出帧率、延迟、丢包。
 2. `tools/package-macos.sh`：生成 `build/dist/` 下的 ZIP。
-3. `.github/workflows/macos.yml`：构建加单元测试。
+3. ~~`.github/workflows/macos.yml`：构建加单元测试。~~（2026-12-25 移除，改为本机运行 `tools/macos.sh`）
 4. README、LICENSES 更新。
 
 验收：`ed-host --connect` 对两个 `fake-display`（一个加密）推流 20 s，60 帧/秒、无解码错误、PNG 为虚拟屏内容；退出后没有虚拟屏残留，实体屏不变。
