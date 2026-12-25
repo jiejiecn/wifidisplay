@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The page base and the plain pages: 屏幕位置 and 关于.
+// The page base and the plain page 屏幕位置.
 #import "pages.h"
 
 #include <algorithm>
@@ -202,93 +202,5 @@ struct MapBox {
     }
   }
   _map.needsDisplay = YES;
-}
-@end
-
-// ----------------------------------------------------------------- 关于
-namespace {
-NSString* const kAbout =
-    @"通过局域网，把另一台设备变成这台电脑的扩展屏，像普通显示器一样使用。只传画面，不传声音，也不控制这台电脑。";
-NSString* const kAutostartHelp = @"登录 macOS 后自动打开，留在菜单栏里";
-constexpr CGFloat kX = 495, kW = 355;
-}  // namespace
-
-@interface EDAboutIcon : EDView
-@end
-@implementation EDAboutIcon
-- (void)drawRect:(NSRect)dirty {
-  [[NSBundle.mainBundle imageForResource:@"AppIcon"] drawInRect:self.bounds
-                                                       fromRect:NSZeroRect
-                                                      operation:NSCompositingOperationSourceOver
-                                                       fraction:1
-                                                 respectFlipped:YES
-                                                          hints:@{NSImageHintInterpolation : @(NSImageInterpolationHigh)}];
-}
-@end
-
-@interface EDBox : EDView
-@end
-@implementation EDBox
-- (void)drawRect:(NSRect)dirty {
-  fillRounded(self.bounds, 18, theme::soft());
-  strokeRounded(self.bounds, 18, theme::line());
-}
-@end
-
-@implementation EDAboutPage {
-  HostServices* _svc;
-  EDToggle* _toggle;
-}
-
-- (instancetype)initWithServices:(HostServices*)services {
-  if (!(self = [super initWithServices:services])) return nil;
-  _svc = services;
-  [self addBackButton];
-  EDAboutIcon* icon = [EDAboutIcon new];
-  EDLabel* title = [EDLabel label:@"无线扩展屏" font:uiFont(32, NSFontWeightBold) color:theme::ink()];
-  EDLabel* version =
-      [EDLabel label:[@"电脑端 · 版本 " stringByAppendingString:ns(services->vm->appVersion())]
-                font:uiFont(14)
-               color:theme::sub()];
-  EDLabel* about = [EDLabel label:kAbout font:uiFont(14) color:theme::sub()];
-  about.wrap = YES;
-  about.lineHeight = 24;
-  EDLabel* licence = [EDLabel label:@"本软件以 GPL-3.0 许可证开源" font:uiFont(13) color:theme::hint()];
-  EDBox* box = [EDBox new];
-  EDLabel* start = [EDLabel label:@"开机自动启动" font:uiFont(15, NSFontWeightMedium) color:theme::ink()];
-  EDLabel* help = [EDLabel label:kAutostartHelp font:uiFont(12) color:theme::sub()];
-  _toggle = [EDToggle toggle:@"开机自动启动"];
-  _toggle.accessibilityHelp = kAutostartHelp;
-  __weak EDAboutPage* weak = self;
-  _toggle.onChanged = ^(BOOL on) {
-    [weak setAutostart:on];
-  };
-  for (NSView* v in @[ icon, title, version, about, licence, box ]) [self addSubview:v];
-  for (NSView* v in @[ start, help, _toggle ]) [box addSubview:v];
-
-  icon.frame = NSMakeRect(kX, 92, 64, 64);
-  title.frame = NSMakeRect(kX, 170, kW, 42);
-  version.frame = NSMakeRect(kX, 216, kW, 20);
-  about.frame = NSMakeRect(kX, 250, kW, [about heightForWidth:kW]);
-  licence.frame = NSMakeRect(kX, NSMaxY(about.frame) + 14, kW, 18);
-  box.frame = NSMakeRect(kX, NSMaxY(licence.frame) + 26, kW, 72);
-  start.frame = NSMakeRect(18, 16, kW - 90, 20);
-  help.frame = NSMakeRect(18, 40, kW - 90, 17);
-  _toggle.frame = NSMakeRect(kW - 18 - 36, 26, 36, 20);
-  [self refresh];
-  return self;
-}
-
-- (void)setAutostart:(BOOL)on {
-  _svc->vm->setAutostart(on);
-  [self refresh];  // shows what the system took
-}
-
-- (void)refresh {
-  _toggle.on = _svc->vm->autostart();
-}
-
-- (SceneKey)scene {
-  return {Scene::HoloHome};
 }
 @end

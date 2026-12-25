@@ -47,7 +47,7 @@ void drawLine(NSString* text, NSRect r, NSFont* font, NSColor* color,
 void drawWrapped(NSString* text, NSRect r, NSFont* font, NSColor* color, CGFloat lineHeight = 0,
                  NSTextAlignment align = NSTextAlignmentLeft);
 
-enum class Icon { None, Left, Right, Laptop, Tv, Tablet, Plus, Help, Layout, Gear };
+enum class Icon { None, Left, Right, Laptop, Tv, Tablet, Plus, Help, Layout, Gear, Sliders, Power, Bolt, Warn, Close };
 // The mockup's 24x24 stroke icons scaled into the square at `topLeft`.
 void drawIcon(Icon icon, NSPoint topLeft, CGFloat size, NSColor* color, CGFloat weight = 1.8);
 // The icon of a screen: laptop for a Windows computer, tv otherwise.

@@ -3,6 +3,7 @@
 
 #include <array>
 
+#import "app_settings_dialog.h"
 #import "pair_dialog.h"
 
 using namespace ed::mac;
@@ -61,10 +62,11 @@ constexpr CGFloat kBar = 56, kButtonsX = 19, kButtonsStep = 20;
   fillBox(self.bounds, theme::window());
   drawScene(scene, NSZeroPoint);
 }
-// The code dialog is modal for VoiceOver too: while it is there, nothing else is in the tree.
+// The dialogs are modal for VoiceOver too: while one is there, nothing else is in the tree.
 - (NSArray*)accessibilityChildren {
   for (NSView* view in self.subviews)
-    if ([view isKindOfClass:EDPairDialog.class]) return NSAccessibilityUnignoredChildren(@[ view ]);
+    if ([view isKindOfClass:EDPairDialog.class] || [view isKindOfClass:EDAppSettingsDialog.class])
+      return NSAccessibilityUnignoredChildren(@[ view ]);
   return super.accessibilityChildren;
 }
 @end
@@ -72,8 +74,13 @@ constexpr CGFloat kBar = 56, kButtonsX = 19, kButtonsStep = 20;
 // Esc that nothing else wanted goes back.
 @interface EDWindow : NSWindow
 @property(nonatomic, copy) void (^onEscape)(void);
+@property(nonatomic, copy) void (^onEvent)(NSEvent*);  // before it is dispatched
 @end
 @implementation EDWindow
+- (void)sendEvent:(NSEvent*)event {
+  if (self.onEvent) self.onEvent(event);
+  [super sendEvent:event];
+}
 - (void)cancelOperation:(id)sender {
   if (self.onEscape) self.onEscape();
 }
@@ -90,9 +97,11 @@ constexpr CGFloat kBar = 56, kButtonsX = 19, kButtonsStep = 20;
   HostServices _services;
   EDWindow* _host;
   EDRootView* _root;
-  EDButton* _about;
-  std::array<EDPage*, 5> _pages;
+  EDButton* _settingsButton;
+  std::array<EDPage*, 4> _pages;
   EDPairDialog* _dialog;
+  EDAppSettingsDialog* _appSettings;
+  __weak NSView* _focusBefore;  // of the 设置 dialog
   BOOL _placingButtons;
 }
 
@@ -130,9 +139,15 @@ constexpr CGFloat kBar = 56, kButtonsX = 19, kButtonsStep = 20;
   _host.onEscape = ^{
     [weak goBack];
   };
+  _host.onEvent = ^(NSEvent* event) {
+    [weak noteEvent:event];
+  };
+  self.bringToFront = ^{
+    [weak open];
+  };
 
   _pages = {[[EDScreensPage alloc] initWithServices:&_services], [[EDArrangePage alloc] initWithServices:&_services],
-            [[EDConnectPage alloc] initWithServices:&_services], [[EDAboutPage alloc] initWithServices:&_services],
+            [[EDConnectPage alloc] initWithServices:&_services],
             [[EDSettingsPage alloc] initWithServices:&_services]};
   for (EDPage* page : _pages) {
     page.hidden = YES;
@@ -140,14 +155,16 @@ constexpr CGFloat kBar = 56, kButtonsX = 19, kButtonsStep = 20;
   }
   // The top bar lies over the pages.
   EDBrand* brand = [[EDBrand alloc] initWithFrame:NSMakeRect(90, 12, 160, 32)];
-  _about = [EDButton button:@"关于" style:EDButtonText icon:Icon::None];
-  const CGFloat aw = _about.preferredWidth + 8;
-  _about.frame = NSMakeRect(kWindowWidth - 17 - aw, 12, aw, 32);
-  _about.onClicked = ^{
-    [weak showPage:PageId::About];
+  _settingsButton = [EDButton button:@"设置" style:EDButtonQuiet icon:Icon::Sliders];
+  _settingsButton.iconSize = 15;
+  _settingsButton.fontSize = 13;
+  _settingsButton.compact = YES;
+  _settingsButton.frame = NSMakeRect(kWindowWidth - 46 - 82, 11, 82, 34);
+  _settingsButton.onClicked = ^{
+    [weak openAppSettings];
   };
   [_root addSubview:brand];
-  [_root addSubview:_about];
+  [_root addSubview:_settingsButton];
 
   [self placeButtons];
   // AppKit puts the three buttons back to the usual title bar whenever it lays the window out.
@@ -201,9 +218,10 @@ static void redisplay(NSView* view) {
 - (void)modelChanged {
   for (EDPage* page : _pages) [page refresh];
   // The screen whose settings are open was removed.
-  if (_page == PageId::Settings && ![self settings].hasScreen) [self showPage:PageId::Screens];
+  if (_page == PageId::Settings && ![self settings].hasScreen) [self followPage:PageId::Screens];
   [self updateScene];
   [self syncDialog];
+  [_appSettings refresh];
   redisplay(_root);
 }
 
@@ -211,17 +229,18 @@ static void redisplay(NSView* view) {
 - (void)syncDialog {
   const bool wanted = _vm->pairDialog().open;
   if (wanted && !_dialog) {
+    [self closeAppSettings:NO];
     _dialog = [[EDPairDialog alloc]
         initWithViewModel:_vm
                     frame:NSMakeRect(0, kBar, _root.bounds.size.width, _root.bounds.size.height - kBar)];
     [_root addSubview:_dialog];
-    _about.hidden = YES;
+    _settingsButton.hidden = YES;
     [_window makeFirstResponder:_dialog];  // the keyboard works at once
     NSAccessibilityPostNotification(_window, NSAccessibilityLayoutChangedNotification);
   } else if (!wanted && _dialog) {
     [_dialog removeFromSuperview];
     _dialog = nil;
-    _about.hidden = NO;
+    _settingsButton.hidden = NO;
     [_window makeFirstResponder:nil];
     NSAccessibilityPostNotification(_window, NSAccessibilityLayoutChangedNotification);
   } else {
@@ -235,10 +254,79 @@ static void redisplay(NSView* view) {
 }
 
 - (void)goBack {
-  if (!_dialog && _page != PageId::Screens) [self showPage:PageId::Screens];
+  if (_appSettings)
+    [_appSettings cancel];
+  else if (!_dialog && _page != PageId::Screens)
+    [self showPage:PageId::Screens];
+}
+
+- (void)openAppSettings {
+  if (_appSettings || _dialog || _vm->pairDialog().open) return;
+  id before = _window.firstResponder;
+  // While a text is typed the responder is the window's editor, not the field.
+  if ([before isKindOfClass:NSTextView.class] && static_cast<NSTextView*>(before).fieldEditor)
+    before = static_cast<NSTextView*>(before).delegate;
+  _focusBefore = [before isKindOfClass:NSView.class] ? static_cast<NSView*>(before) : nil;
+  _appSettings = [[EDAppSettingsDialog alloc] initWithViewModel:_vm frame:_root.bounds];
+  __weak EDHostWindow* weak = self;
+  _appSettings.onClose = ^{
+    [weak closeAppSettings:YES];
+  };
+  if (self.pointerLocation) _appSettings.pointerLocation = self.pointerLocation;  // before it looks
+  [_root addSubview:_appSettings];  // over the top bar too
+  [_window makeFirstResponder:_appSettings];
+  NSAccessibilityPostNotification(_window, NSAccessibilityLayoutChangedNotification);
+}
+
+- (void)closeAppSettings:(BOOL)restoreFocus {
+  if (!_appSettings) return;
+  // Autoreleased: one of its own buttons may be at work.
+  __autoreleasing EDAppSettingsDialog* closing = _appSettings;
+  _appSettings = nil;
+  [closing dismissTip];
+  [closing removeFromSuperview];
+  NSView* before = _focusBefore;
+  _focusBefore = nil;
+  const BOOL usable = before.window == _window && !before.hiddenOrHasHiddenAncestor &&
+                      (![before isKindOfClass:NSControl.class] || static_cast<NSControl*>(before).enabled);
+  [_window makeFirstResponder:restoreFocus && usable ? before : nil];
+  NSAccessibilityPostNotification(_window, NSAccessibilityLayoutChangedNotification);
+}
+
+- (void)showLowLatencyTip {
+  [_appSettings showTip];
+}
+
+- (void)noteEvent:(NSEvent*)event {
+  if (event.type == NSEventTypeLeftMouseDown) [_appSettings mousePressed];
+}
+
++ (NSMenuItem*)appSettingsMenuItem {
+  return [[NSMenuItem alloc] initWithTitle:@"设置…" action:@selector(showAppSettings:) keyEquivalent:@","];
+}
+
+- (void)showAppSettings:(id)sender {
+  if (_dialog || _vm->pairDialog().open) return;
+  if ((!_window.visible || _window.miniaturized) && self.bringToFront) self.bringToFront();
+  [self openAppSettings];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+  return item.action != @selector(showAppSettings:) || (!_dialog && !_vm->pairDialog().open);
 }
 
 - (void)showPage:(PageId)page {
+  [self closeAppSettings:NO];
+  [self switchTo:page];
+}
+
+- (void)followPage:(PageId)page {
+  if (page != _page) [self closeAppSettings:NO];
+  [self switchTo:page];
+}
+
+// The page only; what becomes of the 设置 dialog is the caller's matter.
+- (void)switchTo:(PageId)page {
   if (page == PageId::Settings && ![self settings].hasScreen) {
     const auto screens = _vm->screens();
     if (screens.empty())
@@ -250,7 +338,7 @@ static void redisplay(NSView* view) {
   // Leaving the settings gives up what was not applied.
   if (_page == PageId::Settings && page != PageId::Settings) [[self settings] discard];
   _page = page;
-  if (!_dialog) [_window makeFirstResponder:nil];  // a hidden page keeps no focus
+  if (!_dialog && !_appSettings) [_window makeFirstResponder:nil];  // a hidden page keeps no focus
   for (size_t i = 0; i < _pages.size(); ++i) _pages[i].hidden = i != static_cast<size_t>(page);
   _vm->setConnectPageVisible(page == PageId::Connect);
   EDPage* shown = _pages[static_cast<size_t>(page)];
@@ -275,6 +363,7 @@ static void redisplay(NSView* view) {
     if (self.onClosed) self.onClosed();
     return NO;
   }
+  [_appSettings dismissTip];
   [_window orderOut:nil];
   // Nobody looks at the 选择屏幕 page of a hidden window.
   _vm->setConnectPageVisible(false);
@@ -287,6 +376,7 @@ static void redisplay(NSView* view) {
   [self placeButtons];
 }
 - (void)windowDidResignKey:(NSNotification*)note {
+  [_appSettings dismissTip];  // activating the window again does not bring it back
   [self placeButtons];
 }
 - (void)windowDidDeminiaturize:(NSNotification*)note {

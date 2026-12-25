@@ -19,7 +19,7 @@ using namespace ed::mac;
 
 @implementation EDLabel
 + (instancetype)label:(NSString*)text font:(NSFont*)font color:(NSColor*)color {
-  EDLabel* l = [[EDLabel alloc] initWithFrame:NSZeroRect];
+  EDLabel* l = [[self alloc] initWithFrame:NSZeroRect];
   l.font = font;
   l.color = color;
   l.text = text;
@@ -171,6 +171,12 @@ using namespace ed::mac;
 - (BOOL)acceptsFirstMouse:(NSEvent*)event {
   return YES;
 }
+- (BOOL)acceptsFirstResponder {
+  return self.focusable ? self.focusable() : [super acceptsFirstResponder];
+}
+- (NSTrackingAreaOptions)trackingActivity {
+  return NSTrackingActiveInKeyWindow;
+}
 - (BOOL)becomeFirstResponder {
   [self scrollRectToVisible:self.bounds];  // in a list that scrolls
   return [super becomeFirstResponder];
@@ -183,13 +189,13 @@ using namespace ed::mac;
   if (_area) [self removeTrackingArea:_area];
   _area = [[NSTrackingArea alloc]
       initWithRect:NSZeroRect
-           options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+           options:NSTrackingMouseEnteredAndExited | [self trackingActivity] | NSTrackingInVisibleRect
              owner:self
           userInfo:nil];
   [self addTrackingArea:_area];
 }
 - (void)mouseEntered:(NSEvent*)event {
-  // Not under the code dialog.
+  // Not under a dialog.
   NSView* frame = self.window.contentView.superview;
   if ([frame hitTest:event.locationInWindow] != self || !self.enabled) return;
   _hovered = YES;
@@ -242,12 +248,13 @@ using namespace ed::mac;
   self.needsDisplay = YES;
 }
 - (NSFont*)textFont {
+  if (self.compact) return uiFont(self.fontSize);
   return uiFont(self.fontSize, self.style == EDButtonGo && !self.light ? NSFontWeightBold
                                : self.style == EDButtonText || self.style == EDButtonDanger ? NSFontWeightRegular
                                                                                               : NSFontWeightMedium);
 }
 - (CGFloat)gap {
-  return self.style == EDButtonGo ? 10 : 8;
+  return self.compact ? 7 : self.style == EDButtonGo ? 10 : 8;
 }
 - (CGFloat)contentWidth {
   if (self.style == EDButtonIcon) return self.iconSize;
@@ -335,11 +342,12 @@ using namespace ed::mac;
   if (self.on) {
     fillRounded(r, 10, lively ? rgb(0xa8fff0) : theme::accent());
   } else {
-    fillRounded(r, 10, rgb(0xffffff, lively ? 0.24 : 0.14));
-    strokeRounded(r, 10, rgb(0xffffff, lively ? 0.5 : 0.32));
+    const BOOL dim = self.dimWhenOff;
+    fillRounded(r, 10, rgb(0xffffff, lively ? 0.24 : dim ? 0x1f / 255.0 : 0.14));
+    strokeRounded(r, 10, rgb(0xffffff, lively ? 0.5 : dim ? 0x33 / 255.0 : 0.32));
   }
   fillCircle(NSMakePoint((self.on ? 19.0 : 3.0) + 7.0, 10), self.highlighted ? 7.5 : 7,
-             self.on ? theme::onAccent() : theme::ink());
+             self.on ? theme::onAccent() : self.dimWhenOff ? theme::hint() : theme::ink());
 }
 @end
 

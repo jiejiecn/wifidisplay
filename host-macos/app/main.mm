@@ -5,14 +5,18 @@
 //   --autostart                        the same, minimized (开机自动启动)
 //   --demo                             with mock data
 //   --screenshot <out.png> [--page screens|arrange|connect|about|settings] [--expand-more] [--scale 2]
+//                [--low-latency off|on|tip|none]
 //                [--gpu n] [--encoder id] [--mbps n] [--window WxH] [--state reconnecting|two|online|mixed|offline]
 //                [--screens 0..4] [--case disconnected|online|needs-pairing|reconnecting|error] [--long-name]
 //                [--removable] [--nearby all|none] [--address] [--address-error <text>]
 //                [--driver permission|reopen|unsupported] [--dialog empty|busy|error] [--digits <typed>]
 //                [--dialog-error <text>]
 //                                      offscreen rendering of the mock; --live-empty: of the real empty state;
-//                                      --expand-more: --page settings; --mbps: move its slider without
+//                                      --page about: the 设置 dialog, on the first page; --expand-more: --page
+//                                      settings (画面设置 of a screen); --mbps: move its slider without
 //                                      applying; --address: 找不到屏幕？ is open;
+//                                      --low-latency: 低延迟模式 of the mock (none, the default: not offered; tip:
+//                                      on, with the bubble);
 //                                      --driver: the card in the place of the Windows driver card
 //   --connect <ip[:port]> [--pair <code>] [--encrypt] [--no-virtual] ... --duration <s>
 //                [--encoder id] [--size WxH] [--fps n] [--kbps n]
@@ -130,6 +134,8 @@ Options parseArgs(int argc, const char* argv[]) {
       o.connections.back().noVirtual = true;
     else if (a == L"--autostart")
       o.autostart = true;
+    else if (a == L"--low-latency" && more)
+      o.mock.lowLatency = args[++i];
     else if (a == L"--state" && more)
       o.mock.state = args[++i];
     else if (a == L"--driver" && more)
@@ -156,7 +162,6 @@ Options parseArgs(int argc, const char* argv[]) {
 PageId pageFromName(const std::wstring& n) {
   if (n == L"arrange") return PageId::Arrange;
   if (n == L"connect") return PageId::Connect;
-  if (n == L"about") return PageId::About;
   if (n == L"settings") return PageId::Settings;
   return PageId::Screens;
 }
@@ -177,6 +182,8 @@ int renderScreenshot(ed::host::IHostViewModel& vm, const Options& opt) {
   [win showPage:pageFromName(opt.page)];
   if (opt.address) [win expandAddress];
   if (opt.mbps > 0) [win setPendingMbps:opt.mbps];
+  if (opt.page == L"about") [win openAppSettings];  // on the first page
+  if (opt.mock.lowLatency == L"tip") [win showLowLatencyTip];
   return [win renderToPng:ns(opt.screenshot) width:opt.windowW height:opt.windowH scale:opt.scale] ? 0 : 1;
 }
 
@@ -233,6 +240,8 @@ NSMenu* mainMenu() {
     return menu;
   };
   NSMenu* app = submenu(@"无线扩展屏");
+  [app addItem:[EDHostWindow appSettingsMenuItem]];
+  [app addItem:NSMenuItem.separatorItem];
   [app addItemWithTitle:@"隐藏无线扩展屏" action:@selector(hide:) keyEquivalent:@"h"];
   [app addItemWithTitle:@"隐藏其他" action:@selector(hideOtherApplications:) keyEquivalent:@"h"]
       .keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
@@ -271,7 +280,7 @@ void stopRunLoop() {
 
 }  // namespace
 
-@interface EDAppDelegate : NSObject <NSApplicationDelegate>
+@interface EDAppDelegate : NSObject <NSApplicationDelegate, NSMenuItemValidation>
 - (instancetype)initWithOptions:(const Options&)options
                              vm:(ed::host::IHostViewModel*)vm
                            live:(ed::host::LiveHostViewModel*)live
@@ -305,6 +314,15 @@ void stopRunLoop() {
 - (void)show:(PageId)page {
   [_win showPage:page];
   [_win open];
+}
+
+// ⌘, while the window is hidden and so not in the responder chain.
+- (void)showAppSettings:(id)sender {
+  [_win showAppSettings:sender];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+  return !_win || [_win validateMenuItem:item];
 }
 
 - (void)setUpStatusItem {
@@ -363,7 +381,7 @@ void stopRunLoop() {
   }
   EDHostWindow* win = _win;
   _vm->onChanged = [win] { [win modelChanged]; };
-  _vm->onConnected = [win] { [win showPage:PageId::Screens]; };
+  _vm->onConnected = [win] { [win followPage:PageId::Screens]; };
   [_win modelChanged];  // what happened before the window was there
   if (_instance)
     _instance->listen(^{

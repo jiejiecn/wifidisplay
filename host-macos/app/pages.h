@@ -11,7 +11,7 @@
 
 namespace ed::mac {
 
-enum class PageId { Screens = 0, Arrange, Connect, About, Settings };
+enum class PageId { Screens = 0, Arrange, Connect, Settings };
 
 struct HostServices {
   ed::host::IHostViewModel* vm = nullptr;
@@ -48,9 +48,6 @@ struct HostServices {
 
 @interface EDConnectPage : EDPage
 - (void)expandAddress;  // what 找不到屏幕？ does
-@end
-
-@interface EDAboutPage : EDPage
 @end
 
 @interface EDSettingsPage : EDPage

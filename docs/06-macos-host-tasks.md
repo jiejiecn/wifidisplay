@@ -82,7 +82,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 规格：`docs/mockups/v4/macos-host.md`（含各画面对应的效果图）；行为见 02 §3.3、§3.4。取代卡片 C 的效果图。
 
 1. 只改 `host-macos/app/` 和 `tests/host-macos/`；共用的视图模型、协议和 Windows 界面不动。
-2. 命令行保留，`--page` 为 `screens`、`connect`、`arrange`、`about`、`settings`；`--expand-more` 等同 `--page settings`；增加 `--scale 2`，截图可与 2 倍效果图直接对照。
+2. 命令行保留，`--page` 为 `screens`、`connect`、`arrange`、`about`（2026-12-25 起为「设置」对话框，见 `docs/07-low-latency-tasks.md` 卡 C）、`settings`；`--expand-more` 等同 `--page settings`；增加 `--scale 2`，截图可与 2 倍效果图直接对照。
 3. 原有 15 项界面测试改到新界面，断言不放宽；补充：0 / 1 / 2 / 3 块屏幕的主页、返回放弃未应用的改动、状态更新不冲掉选择、不可连接的设备点不动、「找不到屏幕？」展开、长名称不挤掉按钮。
 4. 删除不再使用的 v3 颜色、控件和页面代码。
 

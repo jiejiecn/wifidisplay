@@ -13,6 +13,7 @@ add_library(ed_host_ui OBJECT
   settings_page.mm
   simple_pages.mm
   pair_dialog.mm
+  app_settings_dialog.mm
   host_window.mm
   mock_scene.cpp
   ${_shared}/mock_host_view_model.cpp)
