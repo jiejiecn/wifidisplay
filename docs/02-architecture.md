@@ -313,7 +313,7 @@ struct IVirtualDisplayBackend {
 ```cpp
 // ed/host/gpu.h
 // 这台电脑是否提供「低延迟模式」。Windows：有 Intel 显卡（DXGI 枚举，不含软件适配器；不要求它能编码）。
-// macOS：在 Intel Mac 上验证之前恒为 false（ADR-009）。不探测编码器，可在任意线程调用。
+// macOS：恒为 false，Intel Mac 实测没有收益（ADR-009）。不探测编码器，可在任意线程调用。
 bool lowLatencyOffered();
 
 // ed/host/encoder.h，IEncoder 新增；默认实现什么也不做
