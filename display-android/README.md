@@ -20,7 +20,7 @@
 
 ### 电脑和局域网
 
-- **发送端**：Windows 10/11 x64（`ed-host.exe`）或 macOS 13.3 及以上的 Apple 芯片 / Intel Mac（`ED Host.app`）。电脑端负责 H.264 编码。Android 端不能单独接收 Miracast、AirPlay 或其他通用投屏协议。
+- **发送端**：Windows 10/11 x64（`wifidisplay-host.exe`）或 macOS 13.3 及以上的 Apple 芯片 / Intel Mac（`wifidisplay.app`）。电脑端负责 H.264 编码。Android 端不能单独接收 Miracast、AirPlay 或其他通用投屏协议。
 - **独立扩展屏**：需在 Windows 端以管理员权限安装“扩展屏组件”（虚拟显示驱动和系统服务）。不安装也可连接，但只能镜像主屏。Mac 无需安装组件，但需授予「屏幕录制」权限。Android 端不需要安装驱动。
 - **网络互通**：电脑和显示设备需能通过局域网 IPv4 互访，可用网线、Wi-Fi 或两者混用。建议置于同一子网，避免访客网络或 AP 隔离。仅支持 IPv6 的网络不适用。
 - **自动发现**：同一子网内需允许 mDNS 组播（UDP 5353）。搜不到设备时，可在电脑端手动填写显示端右上角的 `IPv4` 或 `IPv4:端口`，不依赖固定 IP。
@@ -61,4 +61,4 @@ adb -s $device shell am start -n org.extendeddisplay.receiver/.MainActivity
 
 Kotlin 负责 Android Keystore 身份保护、NSD 广播、系统 AES-GCM、MediaCodec、SurfaceView 和遥控界面。NDK 直接编译仓库的 `common` 与 `third_party/monocypher`，复用协议 v2、信任握手、控制帧、重组和时钟同步，不需要单独生成 Protobuf 代码。
 
-真机验证时，先用 `ed-mdns-probe.exe browse 5` 核对名称、地址和状态。配对后测试全屏、调试开关、切换解码器、重启后无配对码重连及视频加密；最后确认取消配对会恢复六位码。验证独立扩展屏时，检查电脑端日志的 `virtual` 必须为 `true`，不能只以收到画面为准。
+真机验证时，先用 `wifidisplay-mdns-probe.exe browse 5` 核对名称、地址和状态。配对后测试全屏、调试开关、切换解码器、重启后无配对码重连及视频加密；最后确认取消配对会恢复六位码。验证独立扩展屏时，检查电脑端日志的 `virtual` 必须为 `true`，不能只以收到画面为准。

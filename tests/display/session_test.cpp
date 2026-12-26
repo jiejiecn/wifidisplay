@@ -320,7 +320,7 @@ struct TempDir {
   std::filesystem::path path = [] {
     static int counter = 0;
     return std::filesystem::temp_directory_path() /
-           ("ed-display-test-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
+           ("wifidisplay-display-test-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
   }();
   TempDir() {
     std::error_code ignored;
@@ -898,20 +898,20 @@ TEST(Settings, AutostartValue) {
   const std::wstring key = L"Software\\ExtendedDisplayTest\\Run-" + std::to_wstring(GetCurrentProcessId());
   EXPECT_FALSE(display::autostartEnabled(key));
   EXPECT_TRUE(display::setAutostart(false, L"", key));  // nothing to remove
-  ASSERT_TRUE(display::setAutostart(true, L"C:\\Program Files\\ed\\ed-display.exe", key));
+  ASSERT_TRUE(display::setAutostart(true, L"C:\\Program Files\\ed\\wifidisplay-display.exe", key));
   EXPECT_TRUE(display::autostartEnabled(key));
   wchar_t value[260] = {};
   DWORD size = sizeof value;
   ASSERT_EQ(RegGetValueW(HKEY_CURRENT_USER, key.c_str(), display::kAutostartValue, RRF_RT_REG_SZ, nullptr, value, &size),
             ERROR_SUCCESS);
-  EXPECT_STREQ(value, L"\"C:\\Program Files\\ed\\ed-display.exe\" --autostart");
+  EXPECT_STREQ(value, L"\"C:\\Program Files\\ed\\wifidisplay-display.exe\" --autostart");
   EXPECT_TRUE(display::setAutostart(false, L"", key));
   EXPECT_FALSE(display::autostartEnabled(key));
   RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
   RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\ExtendedDisplayTest");  // only when empty
 }
 
-// Manual aid, not part of the test run: pairs with a running ed-display and streams the 640x360 clip, e.g.
+// Manual aid, not part of the test run: pairs with a running wifidisplay-display and streams the 640x360 clip, e.g.
 //   set ED_FAKE_HOST_TARGET=127.0.0.1:47800 & set ED_FAKE_HOST_CODE=123456 & set ED_FAKE_HOST_SECONDS=10
 //   ed_display_tests --gtest_also_run_disabled_tests --gtest_filter=*StreamToDisplay
 TEST(Manual, DISABLED_StreamToDisplay) {

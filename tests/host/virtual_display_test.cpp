@@ -223,7 +223,7 @@ TEST(TopologyMerge, SomeMonitorBecomesPrimaryWhenItIsRemoved) {
 }
 
 // ------------------------------------------------------------------------------------------- live
-// Need the installed service and driver: ed-driver-setup install.
+// Need the installed service and driver: wifidisplay-driver-setup install.
 
 namespace {
 

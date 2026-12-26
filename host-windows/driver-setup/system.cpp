@@ -332,6 +332,14 @@ bool retryFor(DWORD ms, Attempt attempt) {
     }
 }
 
+// Deletes a program of the stopped service, whose process may hold it for a moment longer. True when it is gone.
+bool deleteProgram(const std::wstring& path) {
+    return retryFor(5000, [&] {
+        return DeleteFileW(path.c_str()) != 0 || GetLastError() == ERROR_FILE_NOT_FOUND ||
+               GetLastError() == ERROR_PATH_NOT_FOUND;
+    });
+}
+
 } // namespace
 
 bool installedServiceIsCurrent() { return fileMatches(installedServicePath()); }
@@ -468,6 +476,8 @@ bool configureService(std::wstring& error) {
     return secured;
 }
 
+void removeOldServiceFile() { deleteProgram(serviceDirectory() + L"\\" + kOldServiceExe); }
+
 bool removeService(std::wstring& error) {
     if (!stopService(error)) return false;
     const ServiceHandle manager{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
@@ -476,14 +486,13 @@ bool removeService(std::wstring& error) {
         error = errorText(L"deleting the service", GetLastError());
         return false;
     }
-    const std::wstring target = installedServicePath();
-    DeleteFileW((target + L".new").c_str());
-    if (!retryFor(5000, [&] {
-            return DeleteFileW(target.c_str()) != 0 || GetLastError() == ERROR_FILE_NOT_FOUND ||
-                   GetLastError() == ERROR_PATH_NOT_FOUND;
-        })) {
-        error = errorText(target.c_str(), GetLastError());
-        return false;
+    for (const wchar_t* name : {kServiceExe, kOldServiceExe}) {
+        const std::wstring target = serviceDirectory() + L"\\" + name;
+        DeleteFileW((target + L".new").c_str());
+        if (!deleteProgram(target)) {
+            error = errorText(target.c_str(), GetLastError());
+            return false;
+        }
     }
     RemoveDirectoryW(serviceDirectory().c_str()); // only when empty
     return true;

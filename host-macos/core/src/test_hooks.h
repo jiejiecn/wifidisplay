@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Switches for the tests and ed-host-probe.
+// Switches for the tests and wifidisplay-host-probe.
 #pragma once
 
 #include "ed/host/encoder.h"

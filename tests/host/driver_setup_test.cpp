@@ -197,6 +197,30 @@ TEST(DriverSetupArguments, Errors) {
     }
 }
 
+TEST(DriverSetupService, NameIsTheOneThatIsBuilt) { EXPECT_EQ(toUtf8(kServiceExe), ED_SCREEN_SERVICE_FILE); }
+
+TEST(DriverSetupService, ProgramOfTheNewAndTheOldName) {
+    const std::wstring directory = L"C:\\Program Files\\ExtendedDisplay";
+    const std::wstring current = directory + L"\\" + kServiceExe;
+    const std::wstring old = directory + L"\\ed-screen-service.exe";
+    EXPECT_EQ(serviceProgram(L"\"" + current + L"\"", directory), current);
+    EXPECT_EQ(serviceProgram(L"\"" + old + L"\"", directory), old);
+    // Any case; the path comes back as the registry has it.
+    const std::wstring upper = L"C:\\PROGRAM FILES\\EXTENDEDDISPLAY\\ED-SCREEN-SERVICE.EXE";
+    EXPECT_EQ(serviceProgram(L"\"" + upper + L"\"", directory), upper);
+}
+
+TEST(DriverSetupService, OtherImagePathsAreNotOurs) {
+    const std::wstring directory = L"C:\\Program Files\\ExtendedDisplay";
+    const std::wstring current = directory + L"\\" + kServiceExe;
+    for (const std::wstring& image : std::vector<std::wstring>{
+             L"", current, L"\"" + current, L"\"" + current + L"\" --extra",
+             L"\"C:\\Temp\\" + std::wstring(kServiceExe) + L"\"", L"\"C:\\Temp\\ed-screen-service.exe\"",
+             L"\"" + directory + L"\\other.exe\""}) {
+        EXPECT_TRUE(serviceProgram(image, directory).empty()) << toUtf8(image);
+    }
+}
+
 TEST(DriverSetupPackage, ShippedFilesPassAndATamperedCopyFails) {
     namespace fs = std::filesystem;
     const fs::path source = ED_VDD_PACKAGE_DIR;
@@ -205,7 +229,7 @@ TEST(DriverSetupPackage, ShippedFilesPassAndATamperedCopyFails) {
         PackageLock lock;
         EXPECT_TRUE(lock.open(source.wstring(), error)) << toUtf8(error);
     }
-    const std::wstring folder = L"ed-driver-setup-test-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring folder = L"wifidisplay-driver-setup-test-" + std::to_wstring(GetCurrentProcessId());
     const fs::path copy = fs::temp_directory_path() / folder;
     fs::create_directories(copy);
     for (const auto& file : kPackageFiles) {

@@ -8,8 +8,8 @@ ed_apply_defaults(ed_screen_pipe)
 target_include_directories(ed_screen_pipe PUBLIC include)
 target_link_libraries(ed_screen_pipe PUBLIC advapi32)
 
-add_executable(ed-screen-service main.cpp)
-ed_apply_defaults(ed-screen-service)
-target_link_libraries(ed-screen-service PRIVATE ed::screen_pipe swdevice)
+add_executable(wifidisplay-screen-service main.cpp)
+ed_apply_defaults(wifidisplay-screen-service)
+target_link_libraries(wifidisplay-screen-service PRIVATE ed::screen_pipe swdevice)
 # DEPENDENTLOADFLAG: DLLs only from System32.
-target_link_options(ed-screen-service PRIVATE /DEPENDENTLOADFLAG:0x800)
+target_link_options(wifidisplay-screen-service PRIVATE /DEPENDENTLOADFLAG:0x800)

@@ -155,7 +155,8 @@ if(ED_BUILD_HOST AND TARGET ed_driver_setup_core)
   add_executable(ed_driver_setup_tests host/driver_setup_test.cpp)
   ed_apply_defaults(ed_driver_setup_tests)
   target_compile_definitions(ed_driver_setup_tests PRIVATE
-    ED_VDD_PACKAGE_DIR="${PROJECT_SOURCE_DIR}/third_party/vdd")
+    ED_VDD_PACKAGE_DIR="${PROJECT_SOURCE_DIR}/third_party/vdd"
+    ED_SCREEN_SERVICE_FILE="$<TARGET_FILE_NAME:wifidisplay-screen-service>")
   target_link_libraries(ed_driver_setup_tests PRIVATE ed::driver_setup_core nlohmann_json::nlohmann_json
     GTest::gtest GTest::gtest_main)
   gtest_discover_tests(ed_driver_setup_tests)

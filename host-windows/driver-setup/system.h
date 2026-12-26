@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Everything of ed-driver-setup that needs the system; only the functions marked "changes" modify it.
+// Everything of wifidisplay-driver-setup that needs the system; only the functions marked "changes" modify it.
 #pragma once
 
 #include <string>
@@ -56,7 +56,9 @@ bool stopService(std::wstring& error);
 bool copyService(const std::wstring& source, std::wstring& error);
 // changes: creates or corrects the service and its permissions.
 bool configureService(std::wstring& error);
-// changes: stops and deletes the service and its file.
+// changes: deletes the program of 0.2.10 and before, once the service no longer runs it; best effort.
+void removeOldServiceFile();
+// changes: stops and deletes the service and its program, under the old name too.
 bool removeService(std::wstring& error);
 // Creates a screen through the service, waits for its monitor and removes it again. True also when another
 // client owns the screens (`message` says so).

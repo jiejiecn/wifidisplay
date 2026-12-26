@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-host (macOS), the switches of host-windows/src/main.cpp:
+// wifidisplay-host (macOS), the switches of host-windows/src/main.cpp:
 //   (no arguments)                     the application, with a menu bar icon; closing the window hides it; a
 //                                      second start shows the first one's window
 //   --autostart                        the same, minimized (开机自动启动)
@@ -463,7 +463,7 @@ int main(int argc, const char* argv[]) {
     const bool cli = !opt.connections.empty();
     if (opt.badArguments || (cli && (opt.duration <= 0 || opt.width < 0))) {
       std::fputs(
-          "usage: ed-host --connect <ip[:port]> [--pair <code>] [--encrypt] [--no-virtual] [--connect ...] "
+          "usage: wifidisplay-host --connect <ip[:port]> [--pair <code>] [--encrypt] [--no-virtual] [--connect ...] "
           "--duration <s> [--encoder id] [--size WxH] [--fps n] [--kbps n]\n",
           stderr);
       return 2;
@@ -489,7 +489,7 @@ int main(int argc, const char* argv[]) {
       instance = std::make_unique<SingleInstance>(ed::host::dataDirectory());
       if (!instance->first()) {
         if (cli)
-          std::fputs("ed-host is already running with this data directory\n", stderr);
+          std::fputs("wifidisplay-host is already running with this data directory\n", stderr);
         else
           instance->showOther();
         return cli ? 1 : 0;

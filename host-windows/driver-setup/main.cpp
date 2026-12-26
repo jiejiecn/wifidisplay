@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-driver-setup: elevated installer of the virtual display driver (docs/adr/0001-virtual-display-driver.md).
+// wifidisplay-driver-setup: elevated installer of the virtual display driver (docs/adr/0001-virtual-display-driver.md).
 #include <windows.h>
 #include <shellapi.h>
 
@@ -177,6 +177,10 @@ Result install(const Options& o, Result result) {
             print(std::wstring(L"  Would set up the service ") + screens::kServiceName +
                   L" (LocalSystem, started on demand); permissions " + kServiceSddl);
         }
+        if (const std::wstring old = serviceDirectory() + L"\\" + kOldServiceExe;
+            plan.configureService && GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            print(L"  Would delete " + old);
+        }
         if (plan.writeMarker) {
             print(std::wstring(L"  Would set HKLM\\") + kMarkerKey + L": " + kMarkerValue + L", " +
                   kMarkerVersionValue + L" = " + kDriverVersion + L", " + kPublishedInfValue + L", " + kDesignValue +
@@ -211,7 +215,10 @@ Result install(const Options& o, Result result) {
     }
     if (plan.writeSettings && !(writeSettings(xml, error) && writeVddPath(error))) return failed(kConfigFailed, error);
     if (plan.copyService && !copyService(source, error)) return failed(kInstallFailed, error);
-    if (plan.configureService && !configureService(error)) return failed(kInstallFailed, error);
+    if (plan.configureService) {
+        if (!configureService(error)) return failed(kInstallFailed, error);
+        removeOldServiceFile();
+    }
     // Only now that the settings file holds these modes.
     if (plan.writeMarker && !(writeMarkerString(kMarkerVersionValue, kDriverVersion, error) &&
                               writeMarkerDword(kModesValue, kModes, error))) {
@@ -263,6 +270,10 @@ Result uninstall(const Options& o, Result result) {
         printTopology(before);
         print(std::wstring(L"  Would stop and delete the service ") + screens::kServiceName + L" and " +
               serviceDirectory() + L"\\" + kServiceExe);
+        if (const std::wstring old = serviceDirectory() + L"\\" + kOldServiceExe;
+            GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            print(L"  Would delete " + old);
+        }
         for (const auto& d : all) print(L"  Would remove device " + d.instanceId);
         for (const auto& p : packages) print(L"  Would delete driver package " + p);
         print(L"  Would delete " + configDirectory() + L"\\" + kSettingsFile + L" and the folders if empty.");

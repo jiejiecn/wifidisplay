@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Builds the release and packs "ED Host.app" with the licences into
-# build/dist/ExtendedDisplay-<version>-macos-<arch>.zip, then unpacks it again and checks the signature.
+# Builds the release and packs "wifidisplay.app" with the licences into
+# build/dist/wifidisplay-<version>-macos-<arch>.zip, then unpacks it again and checks the signature.
 #
 #   tools/package-macos.sh [--no-build]        --no-build: take build/macos-release as it is
 #
@@ -22,18 +22,18 @@ fail() {
 case "${1:-}" in
     "")
         tools/macos.sh configure release
-        tools/macos.sh build release --target ed-host
+        tools/macos.sh build release --target wifidisplay-host
         ;;
     --no-build) ;;
     *) fail "usage: $0 [--no-build]" ;;
 esac
 
 # The one place of the version: project() in the top CMakeLists.txt.
-version=$(awk '/^project\(ExtendedDisplay/ { found = 1 } found && $1 == "VERSION" { print $2; exit }' CMakeLists.txt)
+version=$(awk '/^project\(wifidisplay/ { found = 1 } found && $1 == "VERSION" { print $2; exit }' CMakeLists.txt)
 [ -n "$version" ] || fail "no version in CMakeLists.txt"
 
-app="$build/host-macos/app/ED Host.app"
-[ -x "$app/Contents/MacOS/ed-host" ] || fail "no release build: $app"
+app="$build/host-macos/app/wifidisplay.app"
+[ -x "$app/Contents/MacOS/wifidisplay-host" ] || fail "no release build: $app"
 type=$(sed -n 's/^CMAKE_BUILD_TYPE:[A-Z]*=//p' "$build/CMakeCache.txt")
 case "$type" in
     Release | RelWithDebInfo | MinSizeRel) ;;
@@ -41,10 +41,10 @@ case "$type" in
 esac
 built=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 [ "$built" = "$version" ] || fail "the build is of version $built, the sources are $version: build again"
-arch=$(lipo -archs "$app/Contents/MacOS/ed-host" | tr ' ' '-')
+arch=$(lipo -archs "$app/Contents/MacOS/wifidisplay-host" | tr ' ' '-')
 
 # Nothing but the system's libraries may be needed where it runs.
-foreign=$(otool -L "$app/Contents/MacOS/ed-host" | tail -n +2 | awk '{ print $1 }' |
+foreign=$(otool -L "$app/Contents/MacOS/wifidisplay-host" | tail -n +2 | awk '{ print $1 }' |
     grep -v -e '^/usr/lib/' -e '^/System/Library/' || true)
 [ -z "$foreign" ] || fail "the program needs libraries that are not part of macOS: $foreign"
 
@@ -64,16 +64,16 @@ if [ -z "$identity" ]; then
     esac
 fi
 
-name="ExtendedDisplay-$version-macos-$arch"
+name="wifidisplay-$version-macos-$arch"
 dist="$repo/build/dist"
 out="$dist/$name"
 zip="$out.zip"
 rm -rf "$out" "$zip"
 mkdir -p "$out/LICENSES"
-ditto "$app" "$out/ED Host.app"
+ditto "$app" "$out/wifidisplay.app"
 # The copy is signed here, whatever the build was signed with; build/ stays as it is.
-codesign --force --sign "$identity" --identifier org.extendeddisplay.host "$out/ED Host.app"
-requirement=$(codesign --display --requirements - "$out/ED Host.app" 2>/dev/null)
+codesign --force --sign "$identity" --identifier org.extendeddisplay.host "$out/wifidisplay.app"
+requirement=$(codesign --display --requirements - "$out/wifidisplay.app" 2>/dev/null)
 if [ "$identity" = - ]; then
     echo "signature: ad hoc (macOS asks for screen recording again after every new build)"
 else
@@ -97,14 +97,18 @@ cat >"$out/使用说明.txt" <<TXT
 无线扩展屏 $version 电脑端（macOS，${arch}）
 
 系统要求
-  macOS 13.3 或以上。显示端用 Windows 版 ed-display.exe 或 Android 应用（另行提供）。
+  macOS 13.3 或以上。显示端用 Windows 版 wifidisplay-display.exe 或 Android 应用（另行提供）。
 
 第一次打开
-  1. 把“ED Host.app”拖进“应用程序”文件夹。
+  1. 把“wifidisplay.app”拖进“应用程序”文件夹。
   2. 本程序没有经过 Apple 公证。第一次打开被拦下后，到“系统设置 › 隐私与安全性”点“仍要打开”。
   3. 按提示在“系统设置 › 隐私与安全性 › 屏幕录制”里允许“无线扩展屏”，然后重新打开程序。
   4. 系统询问“本地网络”权限时点“允许”，否则找不到显示端。
   换了新版本后，系统可能要求重新授予屏幕录制权限。
+
+从 0.2.10 或更早版本升级
+  应用改名为“wifidisplay.app”，请删掉旧的“ED Host.app”。设置和配对记录照常使用。
+  开过“开机自动启动”的，在新版本里关掉再打开一次。
 
 开始使用
   显示端打开后，在本程序里点“添加屏幕”，选那台设备，输入它显示的 6 位数字。
@@ -128,7 +132,7 @@ ditto -c -k --keepParent "$out" "$zip"
 check=$(mktemp -d /tmp/ed-package.XXXXXX)
 trap 'rm -rf "$check"' EXIT
 ditto -x -k "$zip" "$check"
-codesign --verify --deep --strict --verbose=2 "$check/$name/ED Host.app"
+codesign --verify --deep --strict --verbose=2 "$check/$name/wifidisplay.app"
 for file in LICENSE LICENSES/README.md LICENSES/GPL-3.0-only.txt 使用说明.txt; do
     [ -s "$check/$name/$file" ] || fail "missing from the archive: $file"
 done

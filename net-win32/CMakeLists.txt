@@ -23,7 +23,7 @@ ed_apply_defaults(ed_net WIN7)
 target_link_libraries(ed_net PUBLIC ed::common PRIVATE ws2_32 iphlpapi bcrypt crypt32)
 
 # Developer tool for discovery (docs/03-protocol.md section 1).
-add_executable(ed-mdns-probe ${PROJECT_SOURCE_DIR}/tools/mdns-probe/main.cpp)
-ed_apply_defaults(ed-mdns-probe WIN7)
-target_link_libraries(ed-mdns-probe PRIVATE ed::net)
-set_target_properties(ed-mdns-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+add_executable(wifidisplay-mdns-probe ${PROJECT_SOURCE_DIR}/tools/mdns-probe/main.cpp)
+ed_apply_defaults(wifidisplay-mdns-probe WIN7)
+target_link_libraries(wifidisplay-mdns-probe PRIVATE ed::net)
+set_target_properties(wifidisplay-mdns-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

@@ -87,12 +87,12 @@ const char* commandName(Command command) {
 }
 
 std::wstring usageText() {
-    return L"ed-driver-setup - installs the virtual screen component (driver MttVDD and its service)\n"
+    return L"wifidisplay-driver-setup - installs the virtual screen component (driver MttVDD and its service)\n"
            L"\n"
-           L"  ed-driver-setup install [--gpu auto|default|<adapter name>]   (also: repair, update)\n"
-           L"  ed-driver-setup uninstall [--force]\n"
-           L"  ed-driver-setup restart [--force]\n"
-           L"  ed-driver-setup status\n"
+           L"  wifidisplay-driver-setup install [--gpu auto|default|<adapter name>]   (also: repair, update)\n"
+           L"  wifidisplay-driver-setup uninstall [--force]\n"
+           L"  wifidisplay-driver-setup restart [--force]\n"
+           L"  wifidisplay-driver-setup status\n"
            L"\n"
            L"--gpu: the graphics adapter that renders the virtual screens (DXGI description). auto (default)\n"
            L"keeps the configured one, else lets the driver choose (the one with most memory).\n"
@@ -135,7 +135,7 @@ std::string generateSettingsXml(int monitors, std::wstring_view gpu) {
     // The driver looks settings up by element name alone and takes the first match (every "enabled" reads
     // the first one), so the section order follows the sample file and all of them stay false.
     std::string xml = "<?xml version='1.0' encoding='utf-8'?>\n"
-                      "<!-- Written by ed-driver-setup (Extended Display). -->\n"
+                      "<!-- Written by wifidisplay-driver-setup (Extended Display). -->\n"
                       "<vdd_settings>\n"
                       "    <monitors>\n"
                       "        <count>" + std::to_string(monitors) + "</count>\n"
@@ -332,6 +332,14 @@ std::wstring friendlyNameOf(std::wstring_view xml) {
         }
     }
     return name;
+}
+
+std::wstring serviceProgram(std::wstring_view imagePath, std::wstring_view directory) {
+    for (const wchar_t* name : {kServiceExe, kOldServiceExe}) {
+        const std::wstring program = std::wstring(directory) + L"\\" + name;
+        if (equalsNoCase(imagePath, L"\"" + program + L"\"")) return std::wstring(imagePath.substr(1, program.size()));
+    }
+    return {};
 }
 
 host::DriverState classify(const InstallFacts& f) {

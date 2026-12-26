@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The screen side of tools/e2e-macos.sh.
 //
-//   ed-e2e-helper displays            one line per online display; "virtual" marks the Host's screens
-//   ed-e2e-helper locked              0 when the session is locked: the lock screen covers every window then
-//   ed-e2e-helper animate             moving pictures in borderless windows, on the Host's virtual screens
+//   wifidisplay-e2e-helper displays            one line per online display; "virtual" marks the Host's screens
+//   wifidisplay-e2e-helper locked              0 when the session is locked: the lock screen covers every window then
+//   wifidisplay-e2e-helper animate             moving pictures in borderless windows, on the Host's virtual screens
 //                                     only, until SIGTERM
-//   ed-e2e-helper colors <png>        the share of the picture that has the background of screen 1 and 2
-//   ed-e2e-helper discover <name=state>...   looks for displays as the Host does (ed::net::MdnsBrowser); 0
+//   wifidisplay-e2e-helper colors <png>        the share of the picture that has the background of screen 1 and 2
+//   wifidisplay-e2e-helper discover <name=state>...   looks for displays as the Host does (ed::net::MdnsBrowser); 0
 //                                     when every named one is there in that state within 5 s
 #import <AppKit/AppKit.h>
 #import <ImageIO/ImageIO.h>
@@ -213,7 +213,7 @@ int main(int argc, const char* argv[]) {
         if (std::strcmp(command, "colors") == 0 && argc > 2) return colors(argv[2]);
         if (std::strcmp(command, "discover") == 0 && argc > 2) return discover({argv + 2, argv + argc});
         if (std::strcmp(command, "animate") != 0) {
-            std::fputs("usage: ed-e2e-helper displays | locked | animate | colors <png> | discover <name=state>...\n", stderr);
+            std::fputs("usage: wifidisplay-e2e-helper displays | locked | animate | colors <png> | discover <name=state>...\n", stderr);
             return 2;
         }
         [NSApplication sharedApplication];

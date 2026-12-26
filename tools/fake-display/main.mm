@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-fake-display (macOS): a display without a window, for trying out and testing the Host. It announces
+// wifidisplay-fake-display (macOS): a display without a window, for trying out and testing the Host. It announces
 // itself, pairs, takes the stream and decodes it, and behaves towards the Host as
 // display-windows/core/src/session.cpp does (docs/03-protocol.md).
 //
-//   ed-fake-display --data-dir <dir> [--name text] [--port n] [--code 123456] [--duration s]
+//   wifidisplay-fake-display --data-dir <dir> [--name text] [--port n] [--code 123456] [--duration s]
 //                   [--png file] [--drop percent] [--no-mdns]
 //
 // Standard output is JSON lines: "ready", "status", one "stats" a second and a final "summary". Ends after
@@ -868,7 +868,7 @@ int main(int argc, const char* argv[]) {
         const auto options = parse(argc, argv);
         if (!options) {
             std::fputs(
-                "usage: ed-fake-display --data-dir <dir> [--name text] [--port n] [--code 123456] [--duration s]\n"
+                "usage: wifidisplay-fake-display --data-dir <dir> [--name text] [--port n] [--code 123456] [--duration s]\n"
                 "                       [--png file] [--drop percent] [--no-mdns]\n",
                 stderr);
             return 2;

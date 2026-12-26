@@ -18,7 +18,7 @@ if (([version]$base).Major -gt 2099 -or ($suffix -and $revision -gt 98)) {
 
 $cmake = Join-Path $root 'CMakeLists.txt'
 $source = [IO.File]::ReadAllText($cmake)
-$project = [regex]'(project\(ExtendedDisplay\s+VERSION\s+)(\d+\.\d+\.\d+)(?=\s)'
+$project = [regex]'(project\(wifidisplay\s+VERSION\s+)(\d+\.\d+\.\d+)(?=\s)'
 $marker = [regex]'set\(ED_VERSION_SUFFIX "(-beta\.(\d+))?"\)'
 if ($project.Matches($source).Count -ne 1 -or $marker.Matches($source).Count -ne 1) {
     throw 'Expected one project version and one ED_VERSION_SUFFIX in CMakeLists.txt.'

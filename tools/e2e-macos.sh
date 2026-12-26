@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# End-to-end run of the macOS Host against ed-fake-display on this Mac (docs/06-macos-host-tasks.md card D).
+# End-to-end run of the macOS Host against wifidisplay-fake-display on this Mac (docs/06-macos-host-tasks.md card D).
 #
 #   tools/e2e-macos.sh [main] [drop] [sigterm] [sigkill]     no argument: all four, about a minute
 #
@@ -18,9 +18,9 @@ set -u
 
 cd "$(dirname "$0")/.." || exit 1
 build="${ED_BUILD_DIR:-build/macos-debug}"
-host="$build/host-macos/app/ED Host.app/Contents/MacOS/ed-host"
-fake="$build/bin/ed-fake-display"
-helper="$build/bin/ed-e2e-helper"
+host="$build/host-macos/app/wifidisplay.app/Contents/MacOS/wifidisplay-host"
+fake="$build/bin/wifidisplay-fake-display"
+helper="$build/bin/wifidisplay-e2e-helper"
 out="${ED_E2E_OUT:-$build/e2e}"
 scenarios=("$@")
 [ ${#scenarios[@]} -gt 0 ] || scenarios=(main drop sigterm sigkill)
@@ -137,7 +137,7 @@ expect_exit() {
     return 1
 }
 
-# $1 scenario, $2 number, then more arguments of ed-fake-display
+# $1 scenario, $2 number, then more arguments of wifidisplay-fake-display
 start_display() {
     local scenario=$1 number=$2
     shift 2
@@ -166,7 +166,7 @@ start_animator() {
     pids+=($!)
 }
 
-# $1 scenario, then the arguments of ed-host
+# $1 scenario, then the arguments of wifidisplay-host
 start_host() {
     local scenario=$1
     shift

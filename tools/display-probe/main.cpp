@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-display-probe: decodes and presents an Annex-B H.264 file through ed_display_core and reports
+// wifidisplay-display-probe: decodes and presents an Annex-B H.264 file through ed_display_core and reports
 // latency, held frames and CPU use. With --accept it is a Display without the user interface: it prints
 // the pairing code, lets a computer pair and stream, and reports what it receives.
 #include <windows.h>
@@ -404,10 +404,10 @@ int wmain(int argc, wchar_t** argv) {
     }
   }
   if (o.accept ? o.dataDir.empty() : o.in.empty()) {
-    std::printf("usage: ed-display-probe --in file.h264 [--decoder auto|hardware|software] [--gpu N] [--fps F]\n"
+    std::printf("usage: wifidisplay-display-probe --in file.h264 [--decoder auto|hardware|software] [--gpu N] [--fps F]\n"
                 "         [--window WxH] [--hidden] [--dump-frame N out.png] [--overlay-test] [--corrupt] [--resize-test]\n"
                 "         [--vsync on|off]\n"
-                "       ed-display-probe --accept --data-dir DIR [--port N] [--seconds N] [--window WxH] [--hidden]\n"
+                "       wifidisplay-display-probe --accept --data-dir DIR [--port N] [--seconds N] [--window WxH] [--hidden]\n"
                 "         [--vsync on|off]\n");
     return 2;
   }
@@ -426,7 +426,7 @@ int wmain(int argc, wchar_t** argv) {
   wc.lpszClassName = L"EdDisplayProbe";
   RegisterClassW(&wc);
   // Borderless so that --window is the client size; never takes the focus.
-  HWND window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"ed-display-probe", WS_POPUP, 40,
+  HWND window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"wifidisplay-display-probe", WS_POPUP, 40,
                                 40, o.width, o.height, nullptr, nullptr, wc.hInstance, nullptr);
   if (!window) return 2;
   if (!o.hidden) ShowWindow(window, SW_SHOWNOACTIVATE);

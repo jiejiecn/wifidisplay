@@ -87,7 +87,7 @@ class KeepAwake {
  public:
     KeepAwake() {
         if (IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep, kIOPMAssertionLevelOn,
-                                        CFSTR("ED Host is streaming to a display"), &assertion_) != kIOReturnSuccess)
+                                        CFSTR("wifidisplay is streaming to a display"), &assertion_) != kIOReturnSuccess)
             assertion_ = kIOPMNullAssertionID;
     }
     ~KeepAwake() {

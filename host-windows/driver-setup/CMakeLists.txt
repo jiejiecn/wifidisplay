@@ -13,28 +13,28 @@ target_link_libraries(ed_driver_setup_core
 
 set(_hash ${CMAKE_CURRENT_BINARY_DIR}/service_hash.h)
 add_custom_command(OUTPUT ${_hash}
-  COMMAND ${CMAKE_COMMAND} -DINPUT=$<TARGET_FILE:ed-screen-service> -DOUTPUT=${_hash}
+  COMMAND ${CMAKE_COMMAND} -DINPUT=$<TARGET_FILE:wifidisplay-screen-service> -DOUTPUT=${_hash}
           -P ${CMAKE_CURRENT_SOURCE_DIR}/hash.cmake
-  DEPENDS ed-screen-service ${CMAKE_CURRENT_SOURCE_DIR}/hash.cmake
+  DEPENDS wifidisplay-screen-service ${CMAKE_CURRENT_SOURCE_DIR}/hash.cmake
   VERBATIM)
-add_executable(ed-driver-setup WIN32 main.cpp system.cpp setup.rc ${_hash})
+add_executable(wifidisplay-driver-setup WIN32 main.cpp system.cpp setup.rc ${_hash})
 # The resource compiler's dependency scan does not see the files an .rc names.
 set_source_files_properties(setup.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/setup.ico")
-target_include_directories(ed-driver-setup PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-ed_apply_defaults(ed-driver-setup)
-target_link_libraries(ed-driver-setup PRIVATE ed::driver_setup_core newdev wintrust dxgi shell32 ole32 user32)
+target_include_directories(wifidisplay-driver-setup PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+ed_apply_defaults(wifidisplay-driver-setup)
+target_link_libraries(wifidisplay-driver-setup PRIVATE ed::driver_setup_core newdev wintrust dxgi shell32 ole32 user32)
 # DEPENDENTLOADFLAG: an elevated exe must not load DLLs from the folder it sits in.
-target_link_options(ed-driver-setup PRIVATE
+target_link_options(wifidisplay-driver-setup PRIVATE
   "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
   /DEPENDENTLOADFLAG:0x800)
 
 # Beside the exe: the service program, and the driver package in <exe folder>\driver.
 set(_vdd ${PROJECT_SOURCE_DIR}/third_party/vdd)
-add_custom_command(TARGET ed-driver-setup POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:ed-driver-setup>/driver
+add_custom_command(TARGET wifidisplay-driver-setup POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:wifidisplay-driver-setup>/driver
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_vdd}/MttVDD.inf ${_vdd}/MttVDD.cat ${_vdd}/MttVDD.dll
-          $<TARGET_FILE_DIR:ed-driver-setup>/driver
+          $<TARGET_FILE_DIR:wifidisplay-driver-setup>/driver
   VERBATIM)
-add_custom_command(TARGET ed-driver-setup POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ed-screen-service> $<TARGET_FILE_DIR:ed-driver-setup>
+add_custom_command(TARGET wifidisplay-driver-setup POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:wifidisplay-screen-service> $<TARGET_FILE_DIR:wifidisplay-driver-setup>
   VERBATIM)

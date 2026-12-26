@@ -175,8 +175,9 @@ InstallFacts queryInstallFacts() {
     const auto image = readRegistryString(key.c_str(), L"ImagePath");
     f.serviceExists = start && image;
     f.serviceDisabled = start == static_cast<DWORD>(SERVICE_DISABLED);
-    f.serviceImagePresent =
-        GetFileAttributesW((serviceDirectory() + L"\\" + kServiceExe).c_str()) != INVALID_FILE_ATTRIBUTES;
+    // The program that is registered, which may still be the one of an older version.
+    const std::wstring program = image ? serviceProgram(*image, serviceDirectory()) : std::wstring();
+    f.serviceImagePresent = !program.empty() && GetFileAttributesW(program.c_str()) != INVALID_FILE_ATTRIBUTES;
     return f;
 }
 

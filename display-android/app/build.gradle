@@ -4,10 +4,10 @@ plugins {
 }
 
 def desktop = rootProject.file('../CMakeLists.txt').getText('UTF-8')
-def numeric = desktop =~ /project\(ExtendedDisplay\s+VERSION\s+(\d+)\.(\d+)\.(\d+)\s/
+def numeric = desktop =~ /project\(wifidisplay\s+VERSION\s+(\d+)\.(\d+)\.(\d+)\s/
 def suffix = desktop =~ /set\(ED_VERSION_SUFFIX "(-beta\.([1-9]\d?))?"\)/
 if (!numeric.find() || !suffix.find()) {
-    throw new GradleException('Invalid ExtendedDisplay version in CMakeLists.txt')
+    throw new GradleException('Invalid wifidisplay version in CMakeLists.txt')
 }
 def major = numeric.group(1).toInteger()
 def minor = numeric.group(2).toInteger()
