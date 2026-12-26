@@ -27,9 +27,9 @@ ed_apply_defaults(ed_host_core)
 # Developer tool: lists capture/encode capabilities and records the desktop to an Annex-B file.
 # Declared here so that no shared CMake file has to change.
 set(_probe_dir ${PROJECT_SOURCE_DIR}/tools/host-probe)
-add_executable(ed-host-probe ${_probe_dir}/main.cpp ${_probe_dir}/selftest.cpp)
-ed_apply_defaults(ed-host-probe)
+add_executable(wifidisplay-host-probe ${_probe_dir}/main.cpp ${_probe_dir}/selftest.cpp)
+ed_apply_defaults(wifidisplay-host-probe)
 # src/ is private to the library; the probe's self-test checks internals that have no public surface.
-target_include_directories(ed-host-probe PRIVATE src)
-target_link_libraries(ed-host-probe PRIVATE ed::host_core winmm)
-set_target_properties(ed-host-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+target_include_directories(wifidisplay-host-probe PRIVATE src)
+target_link_libraries(wifidisplay-host-probe PRIVATE ed::host_core winmm)
+set_target_properties(wifidisplay-host-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

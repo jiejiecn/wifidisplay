@@ -29,8 +29,8 @@ target_link_libraries(ed_host_core PUBLIC ed::common ed::net
 ed_apply_defaults(ed_host_core)
 
 # Developer tool: lists displays and GPUs and records a display to an Annex-B file.
-add_executable(ed-host-probe probe/main.mm)
-ed_apply_defaults(ed-host-probe)
-target_include_directories(ed-host-probe PRIVATE src)
-target_link_libraries(ed-host-probe PRIVATE ed::host_core "-framework QuartzCore")
-set_target_properties(ed-host-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+add_executable(wifidisplay-host-probe probe/main.mm)
+ed_apply_defaults(wifidisplay-host-probe)
+target_include_directories(wifidisplay-host-probe PRIVATE src)
+target_link_libraries(wifidisplay-host-probe PRIVATE ed::host_core "-framework QuartzCore")
+set_target_properties(wifidisplay-host-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

@@ -40,7 +40,7 @@ target_link_libraries(ed_display_core PUBLIC ed::common ed::net d3d11 dxgi ole32
 # Command line decode/present probe; lives in tools/ but is declared here to leave shared CMake files alone.
 set(_probe_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/display-probe)
 if(EXISTS ${_probe_dir}/main.cpp)
-  add_executable(ed-display-probe ${_probe_dir}/main.cpp)
-  ed_apply_defaults(ed-display-probe WIN7)
-  target_link_libraries(ed-display-probe PRIVATE ed::display_core windowscodecs ole32 user32 gdi32)
+  add_executable(wifidisplay-display-probe ${_probe_dir}/main.cpp)
+  ed_apply_defaults(wifidisplay-display-probe WIN7)
+  target_link_libraries(wifidisplay-display-probe PRIVATE ed::display_core windowscodecs ole32 user32 gdi32)
 endif()

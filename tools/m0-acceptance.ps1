@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Acceptance run on one machine (docs/05-m0-tasks.md exit criteria, with the pairing of M2): starts one or two
-# ed-display and one ed-host on 127.0.0.1 with their data directories under %TEMP%, pairs with the codes the
+# wifidisplay-display and one wifidisplay-host on 127.0.0.1 with their data directories under %TEMP%, pairs with the codes the
 # displays print, lets them stream and prints a table from the JSONL logs. A second, short phase connects
 # again without a code.
 #
@@ -8,7 +8,7 @@
 #              [-Displays 1|2] [-BuildDir build\win-x64-release]
 #
 # -Virtual: the host shows each display on its own virtual screen (needs the installed screen component,
-# "ed-driver-setup install"; the screens disappear when the host ends). Without it the primary screen is captured and the desktop is not changed.
+# "wifidisplay-driver-setup install"; the screens disappear when the host ends). Without it the primary screen is captured and the desktop is not changed.
 # Exit code: 0 all automatic checks passed, 1 a check failed, 2 the run could not be made or was incomplete.
 # For a meaningful result use a release build and let something move on the screen: a still desktop uses far
 # less than the configured bit rate. "Smooth window dragging" has to be judged by eye.
@@ -28,13 +28,13 @@ $culture = [System.Globalization.CultureInfo]::InvariantCulture
 
 if (-not $BuildDir) {
     foreach ($candidate in "build\win-x64-release", "build\win-x64-debug") {
-        if (Test-Path (Join-Path $repo "$candidate\host-windows\ed-host.exe")) { $BuildDir = $candidate; break }
+        if (Test-Path (Join-Path $repo "$candidate\host-windows\wifidisplay-host.exe")) { $BuildDir = $candidate; break }
     }
 }
 if (-not $BuildDir) { Write-Host "No build found; pass -BuildDir."; exit 2 }
 if (-not [System.IO.Path]::IsPathRooted($BuildDir)) { $BuildDir = Join-Path $repo $BuildDir }
-$hostExe = Join-Path $BuildDir "host-windows\ed-host.exe"
-$displayExe = Join-Path $BuildDir "display-windows\ed-display.exe"
+$hostExe = Join-Path $BuildDir "host-windows\wifidisplay-host.exe"
+$displayExe = Join-Path $BuildDir "display-windows\wifidisplay-display.exe"
 foreach ($exe in $hostExe, $displayExe) {
     if (-not (Test-Path $exe)) { Write-Host "Missing $exe"; exit 2 }
 }
@@ -66,7 +66,7 @@ function Start-Host($extraArguments, $seconds, $out) {
         -RedirectStandardError "$out.err"
     $null = $p.Handle
     $script:processes += $p
-    if (-not $p.WaitForExit(($seconds + 30) * 1000)) { Write-Host "ed-host did not exit."; return $null }
+    if (-not $p.WaitForExit(($seconds + 30) * 1000)) { Write-Host "wifidisplay-host did not exit."; return $null }
     return $p.ExitCode
 }
 
@@ -91,7 +91,7 @@ try {
                 Select-Object -Last 1).code
             if (-not $screen.Code) { Start-Sleep -Milliseconds 200 }
         }
-        if (-not $screen.Code) { Write-Host "ed-display printed no pairing code."; exit 2 }
+        if (-not $screen.Code) { Write-Host "wifidisplay-display printed no pairing code."; exit 2 }
     }
 
     $env:ED_DATA_DIR = $hostData

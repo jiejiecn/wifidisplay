@@ -4,7 +4,7 @@
 
 ## macOS 电脑端第一次打开
 
-1. 解压后把 `ED Host.app` 拖进「应用程序」。程序没有经过 Apple 公证，第一次打开会被 Gatekeeper 拦下：到「系统设置 › 隐私与安全性」点「仍要打开」。
+1. 解压后把 `wifidisplay.app` 拖进「应用程序」。程序没有经过 Apple 公证，第一次打开会被 Gatekeeper 拦下：到「系统设置 › 隐私与安全性」点「仍要打开」。从旧版本升级时，先删掉旧的 `ED Host.app`。
 2. 按界面上的提示，在「系统设置 › 隐私与安全性 › 屏幕录制」里允许「无线扩展屏」，然后重新打开程序。macOS 15 起系统会定期要求再次确认；换了新版本也可能要重新授权。
 3. 系统询问「本地网络」权限时点「允许」，否则搜不到也连不上显示端。
 4. 连接后到「系统设置 › 显示器」排列屏幕。关闭窗口后程序留在菜单栏中，要退出请选「退出」或按 ⌘Q。
@@ -48,7 +48,7 @@ tools/macos.sh test release
 tools/package-macos.sh
 ```
 
-程序位于 `build/macos-release/host-macos/app/ED Host.app`，打包后的 ZIP 位于 `build/dist/`。开发调试把 `release` 换成 `debug`。`tools/e2e-macos.sh` 在本机用命令行显示端 `ed-fake-display` 做端到端联调（先构建 debug）：它会在真实桌面上临时加虚拟屏，运行时不要同时开着电脑端。
+程序位于 `build/macos-release/host-macos/app/wifidisplay.app`，打包后的 ZIP 位于 `build/dist/`。开发调试把 `release` 换成 `debug`。`tools/e2e-macos.sh` 在本机用命令行显示端 `wifidisplay-fake-display` 做端到端联调（先构建 debug）：它会在真实桌面上临时加虚拟屏，运行时不要同时开着电脑端。
 
 **Android：** 需要 JDK 17、SDK Platform 35、Build Tools 35.0.0、NDK 27.3.13750724 和 CMake 3.22.1。配置 `ANDROID_HOME` 或 `display-android/local.properties` 后，从仓库根目录执行：
 
@@ -81,8 +81,8 @@ pwsh ./tools/release.ps1 -Version 0.3.0
 2. 在 `display-android` 下运行 `.\gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease`，再用 Build Tools 35.0.0 的 `apksigner` 签名并验证 `app/build/outputs/apk/release/app-release-unsigned.apk`（未签名包不能安装）。若已有正式版，使用原签名。证书放在仓库外并备份，不要提交证书或密码。
 
    ```powershell
-   apksigner sign --ks <密钥库.jks> --ks-key-alias <别名> --out ExtendedDisplay-0.3.0-android.apk app-release-unsigned.apk
-   apksigner verify --verbose --print-certs ExtendedDisplay-0.3.0-android.apk
+   apksigner sign --ks <密钥库.jks> --ks-key-alias <别名> --out wifidisplay-0.3.0-android.apk app-release-unsigned.apk
+   apksigner verify --verbose --print-certs wifidisplay-0.3.0-android.apk
    ```
 
 3. 文件名与 [发布说明模板](../.github/release-template.md) 中的表格一致；测试版的 ZIP 需手动补上后缀。对四个包运行 `sha256sum`，生成 `SHA256SUMS.txt`。

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-screen-service: the Windows service ExtendedDisplayScreens (docs/adr/0001-virtual-display-driver.md).
+// wifidisplay-screen-service: the Windows service ExtendedDisplayScreens (docs/adr/0001-virtual-display-driver.md).
 // Runs as SYSTEM, because creating a software device needs that. It takes no command line, no file and no
 // registry value as input; all a client can say is in ed/host/screen_protocol.h.
 #include <windows.h>

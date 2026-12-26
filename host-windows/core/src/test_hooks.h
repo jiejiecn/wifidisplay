@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Fault injection for the self-test of ed-host-probe: recovery paths that cannot be provoked from outside
+// Fault injection for the self-test of wifidisplay-host-probe: recovery paths that cannot be provoked from outside
 // without disturbing the desktop.
 #pragma once
 

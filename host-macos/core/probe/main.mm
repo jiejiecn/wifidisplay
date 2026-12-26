@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-host-probe (macOS): developer tool for ed_host_core. Capture and encode run on a worker thread while
+// wifidisplay-host-probe (macOS): developer tool for ed_host_core. Capture and encode run on a worker thread while
 // the main thread runs the application's run loop, as in the Host.
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -50,13 +50,13 @@ struct Options {
 };
 
 int usage() {
-    std::fputs("ed-host-probe --list\n"
-               "ed-host-probe --record <out.h264> [--seconds N] [--fps F] [--kbps K] [--size WxH]\n"
+    std::fputs("wifidisplay-host-probe --list\n"
+               "wifidisplay-host-probe --record <out.h264> [--seconds N] [--fps F] [--kbps K] [--size WxH]\n"
                "              [--encoder auto|mft|software] [--output <index>] [--idr-every-ms N]\n"
                "              [--bitrate-step <kbps, applied halfway>] [--low-latency on|off]\n"
                "              [--complete-frames on] [--animate on]\n"
-               "ed-host-probe --virtual <WxH> [--record <out.h264>] [record options]\n"
-               "ed-host-probe --virtual-both [--virtual <WxH>] [record options]\n"
+               "wifidisplay-host-probe --virtual <WxH> [--record <out.h264>] [record options]\n"
+               "wifidisplay-host-probe --virtual-both [--virtual <WxH>] [record options]\n"
                "              adds the virtual screen(s), captures the first and removes them again.\n"
                "              --animate shows changing pictures on the captured virtual screen only.\n",
                stderr);

@@ -1,6 +1,6 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-only
 # Collects the release files of an existing build (it builds nothing) into
-# build\dist\ExtendedDisplay-<version>-win-x64\ and a .zip of it.
+# build\dist\wifidisplay-<version>-win-x64\ and a .zip of it.
 #
 #   powershell -ExecutionPolicy RemoteSigned -File tools\package.ps1 [-BuildDir build\win-x64-release]
 #
@@ -14,7 +14,7 @@ function Fail($message) { Write-Host $message; exit 1 }
 
 # The one place of the version: project() in the top CMakeLists.txt.
 $cmake = Get-Content (Join-Path $repo "CMakeLists.txt") -Raw -Encoding UTF8
-if ($cmake -notmatch '(?s)project\(ExtendedDisplay\s+VERSION\s+([0-9.]+)') { Fail "No version in CMakeLists.txt." }
+if ($cmake -notmatch '(?s)project\(wifidisplay\s+VERSION\s+([0-9.]+)') { Fail "No version in CMakeLists.txt." }
 $version = $Matches[1]
 
 foreach ($manifest in "host-windows\res\host.manifest", "display-windows\res\display.manifest") {
@@ -31,13 +31,13 @@ if ($built -ne $version) { Fail "The build is of version $built, the sources are
 
 $hostDir = Join-Path $BuildDir "host-windows"
 $files = @(
-    @{ From = Join-Path $hostDir "ed-host.exe"; To = "电脑端\ed-host.exe" },
-    @{ From = Join-Path $hostDir "ed-driver-setup.exe"; To = "电脑端\ed-driver-setup.exe" },
-    @{ From = Join-Path $hostDir "ed-screen-service.exe"; To = "电脑端\ed-screen-service.exe" },
+    @{ From = Join-Path $hostDir "wifidisplay-host.exe"; To = "电脑端\wifidisplay-host.exe" },
+    @{ From = Join-Path $hostDir "wifidisplay-driver-setup.exe"; To = "电脑端\wifidisplay-driver-setup.exe" },
+    @{ From = Join-Path $hostDir "wifidisplay-screen-service.exe"; To = "电脑端\wifidisplay-screen-service.exe" },
     @{ From = Join-Path $hostDir "driver\MttVDD.inf"; To = "电脑端\driver\MttVDD.inf" },
     @{ From = Join-Path $hostDir "driver\MttVDD.cat"; To = "电脑端\driver\MttVDD.cat" },
     @{ From = Join-Path $hostDir "driver\MttVDD.dll"; To = "电脑端\driver\MttVDD.dll" },
-    @{ From = Join-Path $BuildDir "display-windows\ed-display.exe"; To = "显示端\ed-display.exe" },
+    @{ From = Join-Path $BuildDir "display-windows\wifidisplay-display.exe"; To = "显示端\wifidisplay-display.exe" },
     @{ From = Join-Path $repo "LICENSE"; To = "LICENSE" }
 )
 foreach ($license in Get-ChildItem (Join-Path $repo "LICENSES") -File) {
@@ -51,7 +51,7 @@ try {
     if (& git -C $repo status --porcelain) { $commit += "（另有未提交的修改）" }
 } catch {}
 
-$name = "ExtendedDisplay-$version-win-x64"
+$name = "wifidisplay-$version-win-x64"
 $dist = Join-Path $repo "build\dist"
 $out = Join-Path $dist $name
 $zip = "$out.zip"
@@ -76,9 +76,13 @@ $usage = @"
   两台设备要在局域网内通过 IPv4 互通，允许 TCP 控制连接和 UDP 视频传输。
 
 开始使用
-  1. 在另一台 Windows 电脑上运行 显示端\ed-display.exe，或在 Android 设备上安装并打开“无线扩展屏”，保持前台显示。
-  2. 在这台电脑上运行 电脑端\ed-host.exe，点“添加屏幕”，选那台设备，输入它显示的 6 位数字。
+  1. 在另一台 Windows 电脑上运行 显示端\wifidisplay-display.exe，或在 Android 设备上安装并打开“无线扩展屏”，保持前台显示。
+  2. 在这台电脑上运行 电脑端\wifidisplay-host.exe，点“添加屏幕”，选那台设备，输入它显示的 6 位数字。
      以后会记住，不用再输入。找不到时可以手动输入显示端上写的地址。
+
+从 0.2.10 或更早版本升级
+  程序文件名改了：ed-host.exe 改为 wifidisplay-host.exe，ed-display.exe 改为 wifidisplay-display.exe。
+  设置和配对记录照常使用，旧文件可以删掉。开过“开机自动启动”的，在新版本里关掉再打开一次。
 
 关闭和退出
   两边的程序点右上角“关闭”只是隐藏到系统栏（任务栏右下角的图标区），连接和画面照常。
@@ -102,7 +106,7 @@ $usage = @"
 
 卸载扩展屏组件
   先退出电脑端（右键点系统栏图标选“退出”），在 电脑端 文件夹里打开命令提示符，运行：
-      ed-driver-setup.exe uninstall
+      wifidisplay-driver-setup.exe uninstall
   按提示同意管理员确认。其余文件直接删除即可；如果打开过“开机自动启动”，删除前先关掉它。
 
 设置和日志

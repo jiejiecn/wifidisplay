@@ -30,7 +30,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 - `frame_source.h`、`encoder.h`、`gpu.h`、`virtual_display.h`、`session.h` 只改用上述类型。工厂函数：macOS 为 `createScreenCaptureSource()`、`createVideoToolboxEncoder()`、`createCgVirtualBackend(VirtualDisplayOptions)`，各自在同一头文件的 `#else` 分支声明；Windows 的声明不变。
 - 时钟 `qpcNowUs()`、`net::nowUs()` 在 macOS 上都是 `CLOCK_UPTIME_RAW` 微秒；`CapturedFrame::captureUs` 同一时基。
 - 权限（B 实现，C 使用）`host-macos/core/include/ed/host/mac_permissions.h`：`bool screenCaptureAllowed(); void requestScreenCapture(); bool virtualDisplaysSupported();`
-- CMake 目标：`ed_net`（`ed::net`）、`ed_host_core`（`ed::host_core`）、`ed-host`。根 `CMakeLists.txt` 归 A；`host-macos/CMakeLists.txt` 归 A，目录存在时加入 `core`、`app`；`host-macos/core/`、`tests/host-macos/` 归 B；`host-macos/app/` 归 C。
+- CMake 目标：`ed_net`（`ed::net`）、`ed_host_core`（`ed::host_core`）、`wifidisplay-host`。根 `CMakeLists.txt` 归 A；`host-macos/CMakeLists.txt` 归 A，目录存在时加入 `core`、`app`；`host-macos/core/`、`tests/host-macos/` 归 B；`host-macos/app/` 归 C。
 
 ## A 基础：构建、网络、共用源码
 
@@ -52,7 +52,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 2. `screen_capture_source.mm`：实现 `IFrameSource`；流被系统停止时 `lost()` 为真并自动重建。
 3. `videotoolbox_encoder.mm`：实现 `IEncoder`；输出 Annex-B，每个 IDR 前带 SPS/PPS；关键帧按需加每 10 s 一个；码率可在运行中修改；硬件失败回退软件；画面与编码尺寸不同时等比缩放留黑边。
 4. `gpu_mac.mm`：`enumerateGpus()`、`enumerateOutputs()`。
-5. `ed-host-probe`（macOS 版）：列出显示器、显卡；`--record` 抓取并编码到文件，输出帧率与各段延迟；`--virtual` 临时建虚拟屏。
+5. `wifidisplay-host-probe`（macOS 版）：列出显示器、显卡；`--record` 抓取并编码到文件，输出帧率与各段延迟；`--virtual` 临时建虚拟屏。
 
 验收：单元测试不需要权限即可通过；`ED_TEST_VDD=1` 时在真实桌面验证两块虚拟屏增删、75 Hz、实体屏始终不变（含加屏后 5 s）；1080p60 变化画面下抓取到编码完成中位 < 40 ms，录像可解码且画面正确。
 
@@ -64,7 +64,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 1. `live_host_view_model.cpp` 两平台共用；调度器、驱动卡片、GPU 列表按平台分开。
 2. AppKit 窗口：屏幕 / 屏幕排列 / 连接 / 关于四页，配对码对话框，菜单栏图标与「显示屏」子菜单。
 3. 命令行与 Windows 版相同：`--connect … --duration`、`--demo`、`--autostart`、`--screenshot <png> --page <name>` 及模拟数据开关。
-4. `ED Host.app` 应用包：图标、`NSLocalNetworkUsageDescription`、临时签名。
+4. `wifidisplay.app` 应用包：图标、`NSLocalNetworkUsageDescription`、临时签名。
 
 验收：截图与效果图逐项对照；所有状态（未授权、正在重新连接、两台已连接、配对码错误等）都有截图。
 
@@ -75,7 +75,7 @@ class FrameDevice;    // 只声明；macOS 上 device() 返回 nullptr
 3. ~~`.github/workflows/macos.yml`：构建加单元测试。~~（2026-12-25 移除，改为本机运行 `tools/macos.sh`）
 4. README、LICENSES 更新。
 
-验收：`ed-host --connect` 对两个 `fake-display`（一个加密）推流 20 s，60 帧/秒、无解码错误、PNG 为虚拟屏内容；退出后没有虚拟屏残留，实体屏不变。
+验收：`wifidisplay-host --connect` 对两个 `fake-display`（一个加密）推流 20 s，60 帧/秒、无解码错误、PNG 为虚拟屏内容；退出后没有虚拟屏残留，实体屏不变。
 
 ## E 界面改为「02 星轨」
 

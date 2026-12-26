@@ -176,13 +176,13 @@ void LiveHostViewModel::installDriver() {
     Install outcome = Install::Failed;
     std::wstring problem = L"安装没有成功，可以再试一次";
     std::string detail;
-    const std::filesystem::path setup = besideExe(L"ed-driver-setup.exe");
+    const std::filesystem::path setup = besideExe(L"wifidisplay-driver-setup.exe");
     std::error_code ec;
     if (!std::filesystem::exists(setup, ec)) {
-      problem = L"找不到安装程序 ed-driver-setup.exe，请重新安装本软件";
+      problem = L"找不到安装程序 wifidisplay-driver-setup.exe，请重新安装本软件";
     } else {
       const std::filesystem::path log =
-          std::filesystem::temp_directory_path(ec) / (L"ed-driver-setup-" + std::to_wstring(GetCurrentProcessId()) + L".log");
+          std::filesystem::temp_directory_path(ec) / (L"wifidisplay-driver-setup-" + std::to_wstring(GetCurrentProcessId()) + L".log");
       std::filesystem::remove(log, ec);
       const std::wstring arguments =
           L"install --gpu \"" + preferredRenderGpu() + L"\" --log \"" + log.wstring() + L"\"";

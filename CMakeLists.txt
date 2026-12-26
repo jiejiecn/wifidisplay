@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 cmake_minimum_required(VERSION 3.21)
 
-project(ExtendedDisplay
+project(wifidisplay
   VERSION 0.2.10
   DESCRIPTION "Wireless extended display: Host (Win10/11, macOS 13+) + Display (Win7~11 / Android 11+)"
   LANGUAGES CXX)

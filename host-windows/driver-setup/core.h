@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The parts of ed-driver-setup that change nothing on the system, so that tests can cover them.
+// The parts of wifidisplay-driver-setup that change nothing on the system, so that tests can cover them.
 #pragma once
 
 #include <windows.h>
@@ -25,7 +25,9 @@ inline constexpr wchar_t kMarkerVersionValue[] = L"DriverVersion";
 inline constexpr wchar_t kPublishedInfValue[] = L"PublishedInf";
 inline constexpr wchar_t kDesignValue[] = L"Design";
 inline constexpr wchar_t kSettingsFile[] = L"vdd_settings.xml";
-inline constexpr wchar_t kServiceExe[] = L"ed-screen-service.exe";
+inline constexpr wchar_t kServiceExe[] = L"wifidisplay-screen-service.exe";
+// Its name up to 0.2.10. An installation that still has it keeps working; install and uninstall remove the file.
+inline constexpr wchar_t kOldServiceExe[] = L"ed-screen-service.exe";
 // What an installation consists of; raise when the service or its protocol changes incompatibly.
 // Installations without this value are the old ones with a permanent root device.
 inline constexpr DWORD kDesign = 2;
@@ -133,6 +135,10 @@ struct InstallFacts {
     bool serviceDisabled = false;
     bool serviceImagePresent = false;
 };
+
+// The program the service runs, unquoted, when `imagePath` is exactly "<directory>\<kServiceExe or
+// kOldServiceExe>" with its quotes (any case); else empty.
+std::wstring serviceProgram(std::wstring_view imagePath, std::wstring_view directory);
 
 host::DriverState classify(const InstallFacts& facts);
 // True for a usable installation whose settings lack the newest modes.

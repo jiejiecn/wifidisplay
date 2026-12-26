@@ -26,7 +26,7 @@ std::vector<GpuInfo> enumerateGpus();
 bool lowLatencyOffered();
 
 // DXGI description of the adapter that should render the virtual screens: the first one with a hardware
-// H.264 encoder, else L"default". For `ed-driver-setup install --gpu`. Probes like enumerateGpus().
+// H.264 encoder, else L"default". For `wifidisplay-driver-setup install --gpu`. Probes like enumerateGpus().
 std::wstring preferredRenderGpu();
 
 struct OutputInfo {

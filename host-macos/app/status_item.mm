@@ -95,7 +95,7 @@ using ed::host::ScreenState;
                           UNMutableNotificationContent* content = [UNMutableNotificationContent new];
                           content.title = title;
                           content.body = text;
-                          [centre addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"ed-host"
+                          [centre addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"wifidisplay-host"
                                                                                               content:content
                                                                                               trigger:nil]
                                    withCompletionHandler:nil];

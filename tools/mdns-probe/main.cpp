@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-mdns-probe: developer tool for automatic discovery (docs/03-protocol.md section 1).
+// wifidisplay-mdns-probe: developer tool for automatic discovery (docs/03-protocol.md section 1).
 #include <windows.h>
 
 #include <chrono>
@@ -20,8 +20,8 @@ using namespace ed;
 
 int usage() {
     std::fputs(
-        "ed-mdns-probe browse [seconds]\n"
-        "ed-mdns-probe announce <name> <port> [seconds] [--id <uuid>] [--busy-after <seconds>]\n",
+        "wifidisplay-mdns-probe browse [seconds]\n"
+        "wifidisplay-mdns-probe announce <name> <port> [seconds] [--id <uuid>] [--busy-after <seconds>]\n",
         stderr);
     return 2;
 }

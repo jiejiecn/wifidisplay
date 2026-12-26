@@ -38,13 +38,13 @@
 
 | 项目 | 规定 |
 |---|---|
-| 程序 | `ed-screen-service.exe`，安装时复制到 `%ProgramFiles%\ExtendedDisplay\`（普通用户不可写；不得直接从解压目录运行，否则等于提权漏洞） |
+| 程序 | `wifidisplay-screen-service.exe`，安装时复制到 `%ProgramFiles%\ExtendedDisplay\`（普通用户不可写；不得直接从解压目录运行，否则等于提权漏洞）。0.2.10 及以前叫 `ed-screen-service.exe`：已经装好的照常使用，下次安装或更新时换成新文件并删掉旧的 |
 | 启动 | 按需启动；服务 ACL 允许交互用户启动和查询，不允许停止、改配置。没有客户端满 30 s 后自行停止 |
 | 接口 | 命名管道 `\\.\pipe\ExtendedDisplay.Screens`，只允许交互用户、SYSTEM、管理员，拒绝远程；只有「创建屏位 0/1」「移除屏位 0/1」「查询」三种定长命令，不接受路径或字符串参数 |
 | 归属 | 同时只服务一个客户端；连接断开即移除它的全部屏幕，因此不再需要 `--display-guard` 看护进程 |
 | 日志 | 不写用户目录；错误写 Windows 事件日志 |
 
-**安装 / 升级**：`ed-driver-setup install` 把驱动包放入驱动库、写配置、复制并注册服务，并删除旧版建的 `Root\MttVDD` 设备（仅限有本软件标记的）。`uninstall` 停止并删除服务、文件、残留的 `SWD\ExtendedDisplay\*` 设备、驱动包和配置。
+**安装 / 升级**：`wifidisplay-driver-setup install` 把驱动包放入驱动库、写配置、复制并注册服务，并删除旧版建的 `Root\MttVDD` 设备（仅限有本软件标记的）。`uninstall` 停止并删除服务、文件、残留的 `SWD\ExtendedDisplay\*` 设备、驱动包和配置。
 
 ## 已被取代：固定 2 个屏位
 
@@ -56,7 +56,7 @@
 
 | 操作 | 做法 | 权限 |
 |---|---|---|
-| 安装 | `ed-driver-setup.exe install`：写配置（`count` = 2、模式表、日志关闭）、写 `HKLM\SOFTWARE\MikeTheTech\VirtualDisplayDriver\VDDPATH`、建根设备 `Root\MttVDD`、装 INF | 管理员，一次 |
+| 安装 | `wifidisplay-driver-setup.exe install`：写配置（`count` = 2、模式表、日志关闭）、写 `HKLM\SOFTWARE\MikeTheTech\VirtualDisplayDriver\VDDPATH`、建根设备 `Root\MttVDD`、装 INF | 管理员，一次 |
 | `addDisplay` | 用 `SetDisplayConfig` 把某个屏位的路径加入桌面并设模式 | 普通用户 |
 | `removeDisplay` | 用 `SetDisplayConfig` 把该路径移出桌面 | 普通用户 |
 | `setMode` | `SetDisplayConfig` | 普通用户 |

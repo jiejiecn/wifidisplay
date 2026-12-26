@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ed-host-probe: developer tool for ed_host_core (capture and encode on this machine).
+// wifidisplay-host-probe: developer tool for ed_host_core (capture and encode on this machine).
 #include <windows.h>
 
 #include <timeapi.h>
@@ -49,14 +49,14 @@ struct Options {
 };
 
 int usage() {
-    std::cerr << "ed-host-probe --list\n"
-                 "ed-host-probe --selftest\n"
-                 "ed-host-probe --record <out.h264> [--seconds N] [--fps F] [--kbps K] [--size WxH]\n"
+    std::cerr << "wifidisplay-host-probe --list\n"
+                 "wifidisplay-host-probe --selftest\n"
+                 "wifidisplay-host-probe --record <out.h264> [--seconds N] [--fps F] [--kbps K] [--size WxH]\n"
                  "              [--encoder auto|nvenc|qsv|amf|mft|software] [--gpu <index>] [--output <index>]\n"
                  "              [--idr-every-ms N] [--bitrate-step <kbps, applied halfway>]\n"
                  "              [--low-latency]  extra GPU task before each frame (Intel hardware encoding only)\n"
-                 "ed-host-probe --virtual <WxH> [--record <out.h264>] [record options]\n"
-                 "ed-host-probe --virtual-both [--virtual <WxH>] [record options]\n"
+                 "wifidisplay-host-probe --virtual <WxH> [--record <out.h264>] [record options]\n"
+                 "wifidisplay-host-probe --virtual-both [--virtual <WxH>] [record options]\n"
                  "              adds the virtual screen(s), captures them and removes them again\n";
     return 2;
 }
